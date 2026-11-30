@@ -12,7 +12,7 @@ import {
 
 import { z } from "zod";
 
-import { modelRegistry } from "../../models/model.registry.js";
+import { modelRegistry } from "../../models/classes/model.registry.js";
 import { searchInternetTool } from "../../tools/search.tool.js";
 
 

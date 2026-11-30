@@ -1,10 +1,11 @@
-import type { ModelPlugin } from "./models.types.js";
+import type { ModelPlugin } from "../types/models.types.js";
 
-import { GroqPlugin } from "./groq.plugin.js";
-import { CoherePlugin } from "./cohere.plugin.js";
-import { OpenRouterPlugin } from "./openRouter.plugin.js";
+import { GroqPlugin } from "../llm/groq.plugin.js";
+import { CoherePlugin } from "../llm/cohere.plugin.js";
+import { OpenRouterPlugin } from "../llm/openRouter.plugin.js";
+import { GeminiPlugin } from "../llm/gemini.plugin.js";
 
-import config from "../config/config.js";
+import config from "../../config/config.js";
 
 
 class ModelRegistry {
@@ -35,9 +36,14 @@ class ModelRegistry {
             );
 
 
-            // Fighter 2
+            //imported from langchain
             this.register(
                   new CoherePlugin()
+            );
+
+            //imported from langchain
+            this.register(
+                  new GeminiPlugin()
             );
 
 

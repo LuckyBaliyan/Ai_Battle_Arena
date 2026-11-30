@@ -1,14 +1,14 @@
 import { ChatMistralAI } from "@langchain/mistralai";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 
-import config from "../config/config.js";
+import config from "../../config/config.js";
 
 import type {
-      ModelPlugin,
-      ModelMessage,
-      ModelResponse,
-      GenerateOptions,
-} from "./models.types.js";
+    ModelPlugin,
+    ModelMessage,
+    ModelResponse,
+    GenerateOptions,
+} from "../types/models.types.js";
 
 export class MistralPlugin implements ModelPlugin {
 

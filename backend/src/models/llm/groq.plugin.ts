@@ -1,7 +1,7 @@
 import Groq from "groq-sdk";
 import { z } from "zod";
 
-import config from "../config/config.js";
+import config from "../../config/config.js";
 
 import type {
       ModelPlugin,
@@ -9,9 +9,9 @@ import type {
       ModelResponse,
       GenerateOptions,
       ModelTool,
-} from "./models.types.js";
+} from "../types/models.types.js";
 
-import { executeSearchTool } from "../tools/search.tool.js";
+import { executeSearchTool } from "../../tools/search.tool.js";
 
 type GroqPluginOptions = {
       id: string;

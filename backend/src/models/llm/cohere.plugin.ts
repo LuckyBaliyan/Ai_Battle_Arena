@@ -7,16 +7,17 @@ import {
       BaseMessage
 } from "@langchain/core/messages";
 
-import config from "../config/config.js";
+import config from "../../config/config.js";
 
 import type {
       ModelPlugin,
       ModelMessage,
       ModelResponse,
       GenerateOptions,
-} from "./models.types.js";
+} from "../types/models.types.js";
 
-import { executeSearchTool } from "../tools/search.tool.js";
+import { executeSearchTool } from "../../tools/search.tool.js";
+import { z } from "zod";
 
 
 export class CoherePlugin implements ModelPlugin {
@@ -129,24 +130,73 @@ export class CoherePlugin implements ModelPlugin {
             };
       }
 
+      // This was cuasing problem in the AI Message Chunk of langchain 
+      /* async generateStructured<T>(
+             messages: ModelMessage[],
+             schema: unknown,
+             options?: GenerateOptions
+       ): Promise<T> {
+ 
+             const structuredModel =
+                   this.model.withStructuredOutput(
+                         schema as any
+                   );
+ 
+ 
+             const response =
+                   await structuredModel.invoke(
+                         this.convertMessages(messages)
+                   );
+ 
+ 
+             return response as T;
+       }
+       */
+
       async generateStructured<T>(
             messages: ModelMessage[],
             schema: unknown,
             options?: GenerateOptions
       ): Promise<T> {
 
-            const structuredModel =
-                  this.model.withStructuredOutput(
-                        schema as any
-                  );
+            const zodSchema = schema as z.ZodType<T>;
 
+            const jsonShape = JSON.stringify(z.toJSONSchema(zodSchema), null, 2); // zod v4
 
-            const response =
-                  await structuredModel.invoke(
-                        this.convertMessages(messages)
-                  );
+            const langchainMessages = this.convertMessages([
+                  ...messages,
+                  {
+                        role: "user",
+                        content:
+                              `Respond with ONLY a valid JSON object matching this JSON schema. ` +
+                              `No markdown, no code fences, no extra text.\n\n${jsonShape}`,
+                  },
+            ]);
 
+            const parse = (raw: unknown): T => {
+                  const text =
+                        typeof raw === "string"
+                              ? raw
+                              : (raw as any[])
+                                    .filter((b) => b.type === "text")
+                                    .map((b) => b.text)
+                                    .join("");
 
-            return response as T;
+                  const cleaned = text.replace(/```json|```/g, "").trim();
+                  const start = cleaned.indexOf("{");
+                  const end = cleaned.lastIndexOf("}");
+
+                  return zodSchema.parse(JSON.parse(cleaned.slice(start, end + 1)));
+            };
+
+            let response = await this.model.invoke(langchainMessages);
+
+            try {
+                  return parse(response.content);
+            } catch {
+                  // one retry
+                  response = await this.model.invoke(langchainMessages);
+                  return parse(response.content);
+            }
       }
 }

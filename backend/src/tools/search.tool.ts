@@ -1,5 +1,5 @@
 import { scrapWeb } from "../services/webScrap.service.js";
-import type { ModelTool } from "../models/models.types.js";
+import type { ModelTool } from "../models/types/models.types.js";
 
 export const searchInternetTool: ModelTool = {
       type: "function",

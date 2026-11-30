@@ -13,7 +13,7 @@ import {
 
 import { z } from "zod";
 
-import { modelRegistry } from "../../models/model.registry.js";
+import { modelRegistry } from "../../models/classes/model.registry.js";
 
 
 // ============================================================
@@ -203,7 +203,7 @@ const State = new StateSchema({
 
                   },
 
-                  winner: "solution_1",
+                  winner: "",
 
                   verdict: "",
 
@@ -441,7 +441,7 @@ const solver1Node: GraphNode<typeof State> = async (
       );
 
       //SSE Event we are sending info
-      writer({
+      writer?.({
 
             event:
                   "reasoning_solver_started",
@@ -611,7 +611,7 @@ const solver1Node: GraphNode<typeof State> = async (
 
 
       // SSE EVENT
-      writer({
+      writer?.({
             event: "reasoning_solver_completed",
 
             data: {
@@ -668,7 +668,7 @@ const solver2Node: GraphNode<typeof State> = async (
       );
 
 
-      writer({
+      writer?.({
 
             event:
                   "reasoning_solver_started",
@@ -877,7 +877,7 @@ const solver2Node: GraphNode<typeof State> = async (
       // SSE EVENT
       // ========================================================
 
-      writer({
+      writer?.({
             event: "reasoning_solver_completed",
 
             data: {
@@ -929,7 +929,7 @@ const judgeNode: GraphNode<typeof State> = async (
       );
 
 
-      writer({
+      writer?.({
 
             event:
                   "reasoning_judge_started",
@@ -1236,7 +1236,7 @@ const judgeNode: GraphNode<typeof State> = async (
       // JUDGE SSE EVENT
       // ========================================================
 
-      writer({
+      writer?.({
 
             event:
                   "reasoning_judge_completed",

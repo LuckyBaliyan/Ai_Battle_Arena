@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import config from "../config/config.js";
+import config from "../../config/config.js";
 
 import type {
       ModelPlugin,
@@ -7,9 +7,9 @@ import type {
       ModelResponse,
       GenerateOptions,
       ModelCapabilities
-} from "./models.types.js";
+} from "../types/models.types.js";
 
-import { executeSearchTool } from "../tools/search.tool.js";
+import { executeSearchTool } from "../../tools/search.tool.js";
 
 type OpenRouterPluginOptions = {
       id: string;
@@ -60,13 +60,13 @@ export class OpenRouterPlugin implements ModelPlugin {
       readonly capabilities: ModelCapabilities;
       readonly provider = "OpenRouter";
 
-     /* readonly capabilities = {
-            streaming: false,
-            toolCalling: true,
-            structuredOutput: true,
-            vision: false,
-            reasoning: false,
-      };*/
+      /* readonly capabilities = {
+             streaming: false,
+             toolCalling: true,
+             structuredOutput: true,
+             vision: false,
+             reasoning: false,
+       };*/
 
       private client: OpenAI;
       private modelName: string;

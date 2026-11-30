@@ -1,13 +1,13 @@
 import OpenAI from "openai";
 
-import config from "../config/config.js";
+import config from "../../config/config.js";
 
 import type {
       ModelPlugin,
       ModelMessage,
       ModelResponse,
       GenerateOptions,
-} from "./models.types.js";
+} from "../types/models.types.js";
 
 
 export class DeepSeekPlugin implements ModelPlugin {

@@ -2,7 +2,7 @@ import express from "express";
 import graphAIInvoke from "./services/graphs/standardGraph.ai.service.js";
 import reasoningGraphAIInvoke from "./services/graphs/reasoningGraph.ai.service.js";
 import cors from "cors";
-import { modelRegistry } from "./models/model.registry.js";
+import { modelRegistry } from "./models/classes/model.registry.js";
 
 const app = express();
 app.use(express.json());

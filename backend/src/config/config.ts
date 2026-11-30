@@ -8,7 +8,8 @@ dotenvConfig();
 */
 
 type CONFIG = {
-      readonly GOOGLE_API_KEY: string;
+      readonly GEMINI_API_KEY: string;
+      readonly GEMINI_MODEL: string;
       readonly MISTRAL_API_KEY: string;
       readonly COHERE_API_KEY: string;
       readonly GROQ_API_KEY: string;
@@ -28,7 +29,10 @@ type CONFIG = {
 }
 
 const config: CONFIG = {
-      GOOGLE_API_KEY: process.env.GOOGLE_API_KEY || "",
+      GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
+      GEMINI_MODEL: process.env.GEMINI_MODEL ?? "gemini-3.8-flash",
+
+
       MISTRAL_API_KEY: process.env.MISTRAL_API_KEY || "",
       COHERE_API_KEY: process.env.COHERE_API_KEY || "",
 
