@@ -16,6 +16,21 @@ import { z } from "zod";
 import { modelRegistry } from "../../models/classes/model.registry.js";
 
 
+export type ReasoningInvokeOptions = {
+      scenarioId?: string;
+      category?: string;
+      isBenchmark?: boolean;
+};
+
+
+export const reasoningRunMetadataSchema = z.object({
+      mode: z.enum(["standard", "reasoning", "coding"]).default("reasoning"),
+      scenarioId: z.string().default(""),
+      category: z.string().default("reasoning"),
+      isBenchmark: z.boolean().default(false),
+});
+
+
 // ============================================================
 // REASONING SOLUTION SCHEMA
 // ============================================================
@@ -89,6 +104,28 @@ const reasoningJudgeSchema = z.object({
 });
 
 
+function extractProblemText(problem: string, message: unknown): string {
+      if (problem && problem.trim().length > 0) return problem;
+      if (!message || typeof message !== "object") return "";
+      const msg = message as { text?: unknown; content?: unknown };
+      if (typeof msg.text === "string" && msg.text.length > 0) return msg.text;
+      if (typeof msg.content === "string") return msg.content;
+      if (Array.isArray(msg.content)) {
+            return msg.content
+                  .map((part) => {
+                        if (typeof part === "string") return part;
+                        if (part && typeof part === "object" && "text" in part) {
+                              return String((part as { text?: unknown }).text ?? "");
+                        }
+                        return "";
+                  })
+                  .join("\n")
+                  .trim();
+      }
+      return "";
+}
+
+
 // ============================================================
 // REASONING GRAPH STATE
 // ============================================================
@@ -96,6 +133,21 @@ const reasoningJudgeSchema = z.object({
 const State = new StateSchema({
 
       messages: MessagesValue,
+
+      runMetadata: new ReducedValue(
+            reasoningRunMetadataSchema.default({
+                  mode: "reasoning",
+                  scenarioId: "",
+                  category: "reasoning",
+                  isBenchmark: false,
+            }),
+            {
+                  reducer: (current, next) => ({
+                        ...current,
+                        ...next,
+                  }),
+            }
+      ),
 
 
       // --------------------------------------------------------
@@ -164,6 +216,31 @@ const State = new StateSchema({
                   reducer: (_, next) => next,
             }
 
+      ),
+
+
+      generationTimeMs: new ReducedValue(
+            z
+                  .object({
+                        solution_1: z.number(),
+                        solution_2: z.number(),
+                  })
+                  .default({
+                        solution_1: 0,
+                        solution_2: 0,
+                  }),
+            {
+                  reducer: (current, next) => ({
+                        solution_1:
+                              next.solution_1 !== 0
+                                    ? next.solution_1
+                                    : current.solution_1,
+                        solution_2:
+                              next.solution_2 !== 0
+                                    ? next.solution_2
+                                    : current.solution_2,
+                  }),
+            }
       ),
 
 
@@ -423,17 +500,13 @@ const solver1Node: GraphNode<typeof State> = async (
 ) => {
 
       const writer = getWriter();
+      const problem = extractProblemText(state.problem, state.messages[0]);
 
       const modelId =
             state.model_1;
 
       const model =
             modelRegistry.get(modelId);
-
-      const problem =
-            state.problem ||
-            state.messages[0]?.text ||
-            "";
 
 
       console.log(
@@ -632,10 +705,11 @@ const solver1Node: GraphNode<typeof State> = async (
 
 
       return {
-
-            solution_1:
-                  result,
-
+            solution_1: result,
+            generationTimeMs: {
+                  solution_1: generationTimeMs,
+                  solution_2: 0,
+            },
       };
 
 };
@@ -650,17 +724,13 @@ const solver2Node: GraphNode<typeof State> = async (
 ) => {
 
       const writer = getWriter();
+      const problem = extractProblemText(state.problem, state.messages[0]);
 
       const modelId =
             state.model_2;
 
       const model =
             modelRegistry.get(modelId);
-
-      const problem =
-            state.problem ||
-            state.messages[0]?.text ||
-            "";
 
 
       console.log(
@@ -898,10 +968,11 @@ const solver2Node: GraphNode<typeof State> = async (
 
 
       return {
-
-            solution_2:
-                  result,
-
+            solution_2: result,
+            generationTimeMs: {
+                  solution_1: 0,
+                  solution_2: generationTimeMs,
+            },
       };
 
 };
@@ -916,7 +987,7 @@ const judgeNode: GraphNode<typeof State> = async (
 ) => {
 
       const writer = getWriter();
-
+      const problemText = extractProblemText(state.problem, state.messages[0])
 
       const judge =
             modelRegistry.get(
@@ -1263,8 +1334,8 @@ const judgeNode: GraphNode<typeof State> = async (
 
       return {
 
-            judge:
-                  result,
+            judge: result,
+            judgeTimeMs,
 
       };
 
@@ -1369,212 +1440,101 @@ type GraphEvent = {
 // ============================================================
 
 export default async function reasoningGraphAIInvoke(
-
       userMessage: string,
-
-      model1 =
-            "groq-gpt-oss-20b",
-
-      model2 =
-            "cohere",
-
-      onEvent?: (
-            event: GraphEvent
-      ) => void
-
+      model1 = "groq-gpt-oss-20b",
+      model2 = "cohere",
+      onEvent?: (event: GraphEvent) => void,
+      options?: ReasoningInvokeOptions
 ) {
-
-      const start =
-            performance.now();
-
-
-      // ========================================================
-      // START GRAPH
-      // ========================================================
-
-      const stream =
-            await reasoningGraph.stream(
-
-                  {
-
-                        messages: [
-
-                              new HumanMessage(
-                                    userMessage
-                              ),
-
-                        ],
-
-                        problem:
-                              userMessage,
-
-                        model_1:
-                              model1,
-
-                        model_2:
-                              model2,
-
-                  },
-
-                  {
-
-                        streamMode: [
-                              "updates",
-                              "custom",
-                        ],
-
-                  }
-
-            );
-
-
-      let finalResult: any =
-            null;
-
-
-      // ========================================================
-      // PROCESS GRAPH STREAM
-      // ========================================================
-
-      for await (
-            const chunk of stream
-      ) {
-
-
-            // ==================================================
-            // CUSTOM EVENTS
-            // ==================================================
-
-            if (
-                  Array.isArray(chunk)
-            ) {
-
-                  const [
-                        mode,
-                        data,
-                  ] = chunk;
-
-
-                  if (
-                        mode === "custom"
-                  ) {
-
-                        onEvent?.(
-                              data as GraphEvent
-                        );
-
-                  }
-
-
-                  continue;
-
-            }
-
-
-            // ==================================================
-            // GRAPH STATE UPDATES
-            // ==================================================
-
-            if (
-                  chunk &&
-                  typeof chunk === "object"
-            ) {
-
-                  const [
-                        node,
-                        update,
-                  ] =
-                        Object.entries(
-                              chunk
-                        )[0] ?? [];
-
-
-                  if (
-                        node ===
-                        "solver1"
-                  ) {
-
-                        finalResult = {
-
-                              ...finalResult,
-
-                              ...update,
-
-                        };
-
-                  }
-
-
-                  if (
-                        node ===
-                        "solver2"
-                  ) {
-
-                        finalResult = {
-
-                              ...finalResult,
-
-                              ...update,
-
-                        };
-
-                  }
-
-
-                  if (
-                        node ===
-                        "evaluate"
-                  ) {
-
-                        finalResult = {
-
-                              ...finalResult,
-
-                              ...update,
-
-                        };
-
-                  }
-
-            }
-
-      }
-
-
-      // ========================================================
-      // TOTAL TIME
-      // ========================================================
-
-      const totalTimeMs =
-            performance.now() - start;
-
-
-      // ========================================================
-      // FINAL RESPONSE
-      // ========================================================
-
-      return {
-
-            success:
-                  true,
-
-            model_1:
-                  model1,
-
-            model_2:
-                  model2,
-
-            solution_1:
-                  finalResult?.solution_1,
-
-            solution_2:
-                  finalResult?.solution_2,
-
-            judge:
-                  finalResult?.judge,
-
-            totalTimeMs,
-
+      const runMetadata = {
+            mode: "reasoning" as const,
+            scenarioId: options?.scenarioId ?? "",
+            category: options?.category ?? "reasoning",
+            isBenchmark: options?.isBenchmark ?? false,
       };
 
+      const start = performance.now();
+
+      const stream = await reasoningGraph.stream(
+            {
+                  messages: [new HumanMessage(userMessage)],
+                  runMetadata,
+                  problem: userMessage,
+                  model_1: model1,
+                  model_2: model2,
+            },
+            {
+                  streamMode: ["updates", "custom"],
+            }
+      );
+
+      let finalResult: Record<string, unknown> = {};
+
+      for await (const chunk of stream) {
+            if (Array.isArray(chunk)) {
+                  const [mode, data] = chunk;
+
+                  if (mode === "custom") {
+                        onEvent?.(data as GraphEvent);
+                        continue;
+                  }
+
+                  if (mode === "updates" && data && typeof data === "object") {
+                        for (const nodeUpdate of Object.values(data)) {
+                              if (nodeUpdate && typeof nodeUpdate === "object") {
+                                    const patch = nodeUpdate as Record<string, unknown>;
+
+                                    const prevGen = (finalResult.generationTimeMs ?? {}) as Record<string, number>;
+                                    const nextGen = (patch.generationTimeMs ?? {}) as Record<string, number>;
+
+                                    const prevJudgeMs = Number(finalResult.judgeTimeMs ?? 0);
+                                    const nextJudgeMs = Number(patch.judgeTimeMs ?? 0);
+
+                                    finalResult = {
+                                          ...finalResult,
+                                          ...patch,
+                                          generationTimeMs: {
+                                                solution_1: nextGen.solution_1 || prevGen.solution_1 || 0,
+                                                solution_2: nextGen.solution_2 || prevGen.solution_2 || 0,
+                                          },
+                                          judgeTimeMs: nextJudgeMs || prevJudgeMs || 0,
+                                    };
+                              }
+                        }
+                        continue;
+                  }
+            }
+
+            if (chunk && typeof chunk === "object") {
+                  for (const nodeUpdate of Object.values(chunk)) {
+                        if (nodeUpdate && typeof nodeUpdate === "object") {
+                              finalResult = {
+                                    ...finalResult,
+                                    ...(nodeUpdate as Record<string, unknown>),
+                              };
+                        }
+                  }
+            }
+      }
+
+      const totalTimeMs = performance.now() - start;
+
+      return {
+            success: true,
+            mode: "reasoning" as const,
+            model_1: model1,
+            model_2: model2,
+            runMetadata,
+            solution_1: finalResult.solution_1,
+            solution_2: finalResult.solution_2,
+            generationTimeMs: finalResult.generationTimeMs ?? {
+                  solution_1: 0,
+                  solution_2: 0,
+            },
+            judge: finalResult.judge,
+            judgeTimeMs: finalResult.judgeTimeMs ?? 0,
+            totalTimeMs,
+            timingNote:
+                  "Observed end-to-end closed-book reasoning latency; may reflect rate limits, network delays, or retries rather than denoised runtime.",
+      };
 }

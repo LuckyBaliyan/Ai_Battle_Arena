@@ -4,6 +4,14 @@ import reasoningGraphAIInvoke from "./services/graphs/reasoningGraph.ai.service.
 import cors from "cors";
 import { modelRegistry } from "./models/classes/model.registry.js";
 
+import {
+      type StandardInvokeOptions,
+} from "./services/graphs/standardGraph.ai.service.js";
+
+import {
+      type ReasoningInvokeOptions
+} from "./services/graphs/reasoningGraph.ai.service.js";
+
 const app = express();
 app.use(express.json());
 
@@ -48,7 +56,16 @@ app.post('/invoke', async (req, res) => {
                   model1,
                   model2,
                   mode = "standard",
+                  scenarioId,
+                  category,
+                  isBenchmark,
             } = req.body;
+
+            const runOptions: StandardInvokeOptions | ReasoningInvokeOptions = {
+                  scenarioId,
+                  category,
+                  isBenchmark,
+            };
 
             console.log('Received input:', input);
 
@@ -102,7 +119,8 @@ app.post('/invoke', async (req, res) => {
                               event.event,
                               event.data
                         );
-                  }
+                  },
+                  runOptions
             );
             // -----------------------------
             // Final result

@@ -16,6 +16,24 @@ import { modelRegistry } from "../../models/classes/model.registry.js";
 import { searchInternetTool } from "../../tools/search.tool.js";
 
 
+export type StandardInvokeOptions = {
+      scenarioId?: string;
+      category?: string;
+      isBenchmark?: boolean;
+};
+
+
+// --------------------------------------------------
+// Run metadata & Judge output schema
+// --------------------------------------------------
+export const runMetadataSchema = z.object({
+      mode: z.enum(["standard", "reasoning", "coding"]).default("standard"),
+      scenarioId: z.string().default(""),
+      category: z.string().default("general"),
+      isBenchmark: z.boolean().default(false),
+});
+
+
 // --------------------------------------------------
 // Judge output schema
 // --------------------------------------------------
@@ -31,6 +49,35 @@ const judgeSchema = z.object({
 });
 
 
+
+// --------------------------------------------------
+// Safe message text helper
+// --------------------------------------------------
+function extractUserText(message: unknown): string {
+      if (!message || typeof message !== "object") return "";
+      const msg = message as { text?: unknown; content?: unknown };
+      if (typeof msg.text === "string" && msg.text.length > 0) {
+            return msg.text;
+      }
+      if (typeof msg.content === "string") {
+            return msg.content;
+      }
+      if (Array.isArray(msg.content)) {
+            return msg.content
+                  .map((part) => {
+                        if (typeof part === "string") return part;
+                        if (part && typeof part === "object" && "text" in part) {
+                              return String((part as { text?: unknown }).text ?? "");
+                        }
+                        return "";
+                  })
+                  .join("\n")
+                  .trim();
+      }
+      return "";
+}
+
+
 // --------------------------------------------------
 // Graph State
 // --------------------------------------------------
@@ -38,6 +85,21 @@ const judgeSchema = z.object({
 const State = new StateSchema({
 
       messages: MessagesValue,
+
+      runMetadata: new ReducedValue(
+            runMetadataSchema.default({
+                  mode: "standard",
+                  scenarioId: "",
+                  category: "general",
+                  isBenchmark: false,
+            }),
+            {
+                  reducer: (current, next) => ({
+                        ...current,
+                        ...next,
+                  }),
+            }
+      ),
 
       // Models selected for each solver
       model_1: new ReducedValue(z.string().default(""), {
@@ -56,6 +118,32 @@ const State = new StateSchema({
       solution_2: new ReducedValue(z.string().default(""), {
             reducer: (_, next) => next,
       }),
+
+
+      // Response length telemetry (for verbosity/bias checks)
+      responseCharLengths: new ReducedValue(
+            z
+                  .object({
+                        solution_1: z.number(),
+                        solution_2: z.number(),
+                  })
+                  .default({
+                        solution_1: 0,
+                        solution_2: 0,
+                  }),
+            {
+                  reducer: (current, next) => ({
+                        solution_1:
+                              next.solution_1 > 0
+                                    ? next.solution_1
+                                    : current.solution_1,
+                        solution_2:
+                              next.solution_2 > 0
+                                    ? next.solution_2
+                                    : current.solution_2,
+                  }),
+            }
+      ),
 
       // Generation timing
       generationTimeMs: new ReducedValue(
@@ -185,7 +273,7 @@ const solver1Node: GraphNode<typeof State> = async (state) => {
             `🤖 Solver 1 using: ${model.name}`
       );
 
-      writer({
+      writer?.({
             event: "solver_started",
             data: {
                   solver: "solver1",
@@ -218,19 +306,23 @@ const solver1Node: GraphNode<typeof State> = async (state) => {
             `✅ Solver 1 completed in ${generationTimeMs.toFixed(2)} ms`
       );
 
-      writer({
+      writer?.({
             event: "solver_completed",
             data: {
                   solver: "solver1",
                   model: model.name,
                   solution: result.text,
+                  charLength: result.text.length,
                   generationTimeMs,
             },
       });
 
       return {
             solution_1: result.text,
-
+            responseCharLengths: {
+                  solution_1: result.text.length,
+                  solution_2: 0,
+            },
             generationTimeMs: {
                   solution_1: generationTimeMs,
                   solution_2: 0,
@@ -258,7 +350,7 @@ const solver2Node: GraphNode<typeof State> = async (state) => {
             `🤖 Solver 2 using: ${model.name}`
       );
 
-      writer({
+      writer?.({
             event: "solver_started",
             data: {
                   solver: "solver2",
@@ -287,12 +379,13 @@ const solver2Node: GraphNode<typeof State> = async (state) => {
       const generationTimeMs =
             performance.now() - start;
 
-      writer({
+      writer?.({
             event: "solver_completed",
             data: {
                   solver: "solver2",
                   model: model.name,
                   solution: result.text,
+                  charLength: result.text.length,
                   generationTimeMs,
             },
       });
@@ -303,7 +396,10 @@ const solver2Node: GraphNode<typeof State> = async (state) => {
 
       return {
             solution_2: result.text,
-
+            responseCharLengths: {
+                  solution_1: 0,
+                  solution_2: result.text.length,
+            },
             generationTimeMs: {
                   solution_1: 0,
                   solution_2: generationTimeMs,
@@ -319,6 +415,7 @@ const solver2Node: GraphNode<typeof State> = async (state) => {
 const judgeNode: GraphNode<typeof State> = async (state) => {
 
       const writer = getWriter();
+      const problemText = extractUserText(state.messages[0]);
 
       console.log("⚖️ Invoking AI judge...");
 
@@ -332,7 +429,7 @@ const judgeNode: GraphNode<typeof State> = async (state) => {
             solution_2,
       } = state;
 
-      writer({
+      writer?.({
             event: "judge_started",
             data: {
                   judge: judge.name,
@@ -383,7 +480,7 @@ Return only the structured response.
                               content: `
 The problem/question is:
 
-${state.messages[0].text}
+${problemText}
 
 
 ================ SOLUTION 1 ================
@@ -412,7 +509,7 @@ Compare both solutions and provide:
       const judgeTimeMs =
             performance.now() - start;
 
-      writer({
+      writer?.({
             event: "judge_completed",
             data: {
                   judge: judge.name,
@@ -471,27 +568,35 @@ export default async function graphAIInvoke(
       userMessage: string,
       model1: string = "groq-gpt-oss-120b",
       model2: string = "cohere",
-      onEvent?: (event: GraphEvent) => void
+      onEvent?: (event: GraphEvent) => void,
+      options?: StandardInvokeOptions
 ) {
       model1 = model1 || "groq-gpt-oss-120b";
       model2 = model2 || "cohere";
+
+      const runMetadata = {
+            mode: "standard" as const,
+            scenarioId: options?.scenarioId ?? "",
+            category: options?.category ?? "general",
+            isBenchmark: options?.isBenchmark ?? false,
+      };
 
       const start = performance.now();
 
       onEvent?.({
             event: "battle_started",
             data: {
+                  mode: "standard",
                   model1,
                   model2,
+                  runMetadata,
             },
       });
 
       const stream = await graph.stream(
             {
-                  messages: [
-                        new HumanMessage(userMessage),
-                  ],
-
+                  messages: [new HumanMessage(userMessage)],
+                  runMetadata,
                   model_1: model1,
                   model_2: model2,
             },
@@ -500,65 +605,67 @@ export default async function graphAIInvoke(
             }
       );
 
-      let result: any = {};
+      let result: Record<string, unknown> = {};
 
       for await (const chunk of stream) {
+            console.log("🌊 Graph stream chunk:", chunk);
 
-            console.log(
-                  "🌊 Graph stream chunk:",
-                  chunk
-            );
-
-            // -----------------------------------------
-            // Custom events
-            // -----------------------------------------
-
-            if (
-                  Array.isArray(chunk) &&
-                  chunk[0] === "custom"
-            ) {
-
+            if (Array.isArray(chunk) && chunk[0] === "custom") {
                   const customEvent = chunk[1] as GraphEvent;
-
                   onEvent?.(customEvent);
-
                   continue;
             }
 
-            // -----------------------------------------
-            // Graph state updates
-            // -----------------------------------------
+            if (Array.isArray(chunk) && chunk[0] === "updates") {
+                  const update = chunk[1] as Record<string, unknown>;
+                  for (const nodeUpdate of Object.values(update)) {
+                        if (nodeUpdate && typeof nodeUpdate === "object") {
+                              const patch = nodeUpdate as Record<string, unknown>;
 
-            if (
-                  Array.isArray(chunk) &&
-                  chunk[0] === "updates"
-            ) {
+                              const prevGen = (result.generationTimeMs ?? {}) as Record<string, number>;
+                              const nextGen = (patch.generationTimeMs ?? {}) as Record<string, number>;
 
-                  const update = chunk[1];
+                              const prevLen = (result.responseCharLengths ?? {}) as Record<string, number>;
+                              const nextLen = (patch.responseCharLengths ?? {}) as Record<string, number>;
 
-                  result = {
-                        ...result,
-                        ...update,
-                  };
+                              result = {
+                                    ...result,
+                                    ...patch,
+                                    generationTimeMs: {
+                                          solution_1: nextGen.solution_1 || prevGen.solution_1 || 0,
+                                          solution_2: nextGen.solution_2 || prevGen.solution_2 || 0,
+                                    },
+                                    responseCharLengths: {
+                                          solution_1: nextLen.solution_1 || prevLen.solution_1 || 0,
+                                          solution_2: nextLen.solution_2 || prevLen.solution_2 || 0,
+                                    },
+                              };
+                        }
+                  }
             }
       }
 
-      const totalTimeMs =
-            performance.now() - start;
+      const totalTimeMs = performance.now() - start;
 
-      console.log(
-            `🏁 Total graph time: ${totalTimeMs.toFixed(2)} ms`
-      );
+      console.log(`🏁 Total graph time: ${totalTimeMs.toFixed(2)} ms`);
 
       onEvent?.({
             event: "battle_completed",
             data: {
+                  mode: "standard",
                   totalTimeMs,
+                  observedEndToEndTiming: true,
             },
       });
 
       return {
+            mode: "standard" as const,
+            model_1: model1,
+            model_2: model2,
+            runMetadata,
             ...result,
             totalTimeMs,
+            timingNote:
+                  "Observed end-to-end API/tool latency; may reflect rate limits, network delays, or retries rather than denoised runtime.",
       };
 }
