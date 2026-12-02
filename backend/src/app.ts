@@ -12,6 +12,10 @@ import {
       type ReasoningInvokeOptions
 } from "./services/graphs/reasoningGraph.ai.service.js";
 
+import battleRouter from "./modules/battles/routes/battle.routes.js";
+import llmsRouter from "./modules/llms/routes/llms.routes.js";
+import runsRouter from "./modules/runs/routes/runs.routes.js";
+
 const app = express();
 app.use(express.json());
 
@@ -30,18 +34,6 @@ app.get('/health', (req, res) => {
 });
 
 
-/*app.post('/use-graph', async (req, res) => {
-      await graphAIInvoke(`give a diplomatic answer to "why AI is threat to humanity but not more 
-            than 70 words in each soltuion?"`);
-
-      res.status(200).json({
-            message: "api hit sucessfully!"
-      });
-});
-*/
-
-
-
 /**
  *invoke graphAI with input from user
  * @param input - the prompt from the user
@@ -49,7 +41,9 @@ app.get('/health', (req, res) => {
  * @throws Error if the graphAI fails to invoke
 */
 
-app.post('/invoke', async (req, res) => {
+app.use("/api/battle", battleRouter);
+
+/*app.post('/invoke', async (req, res) => {
       try {
             const {
                   input,
@@ -169,34 +163,19 @@ app.post('/invoke', async (req, res) => {
             }
       }
 });
-
+*/
 
 /**
  * @description get all registered models with thier details
  */
+app.use("/api/llms", llmsRouter);
 
-app.get("/models", (req, res) => {
-      try {
-            const models = modelRegistry.list();
 
-            res.status(200).json({
-                  success: true,
-                  count: models.length,
-                  models,
-            });
-
-      } catch (err) {
-            console.error("Error fetching models:", err);
-
-            res.status(500).json({
-                  success: false,
-                  error:
-                        err instanceof Error
-                              ? err.message
-                              : "Failed to fetch models",
-            });
-      }
-});
+/**
+ * @routes /api/runs
+ * @description get model and battle related analytics and history
+*/
+app.use("/api/runs", runsRouter);
 
 
 export default app;

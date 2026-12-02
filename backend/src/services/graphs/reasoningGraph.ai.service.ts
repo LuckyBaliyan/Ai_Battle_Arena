@@ -23,6 +23,35 @@ export type ReasoningInvokeOptions = {
 };
 
 
+type ReasoningSolution = {
+      understanding: string;
+      approach: string;
+      reasoning: string;
+      verification: string;
+      final_answer: string;
+};
+
+
+type ReasoningJudgeOutput = {
+      solution_1: {
+            correctness: number;
+            reasoning_quality: number;
+            verification_quality: number;
+            completeness: number;
+            overall_score: number;
+      };
+      solution_2: {
+            correctness: number;
+            reasoning_quality: number;
+            verification_quality: number;
+            completeness: number;
+            overall_score: number;
+      };
+      winner: "solution_1" | "solution_2";
+      verdict: string;
+};
+
+
 export const reasoningRunMetadataSchema = z.object({
       mode: z.enum(["standard", "reasoning", "coding"]).default("reasoning"),
       scenarioId: z.string().default(""),
@@ -250,7 +279,7 @@ const State = new StateSchema({
 
       judge: new ReducedValue(
 
-            reasoningJudgeSchema.default({
+            reasoningJudgeSchema.default(() => ({
 
                   solution_1: {
 
@@ -280,18 +309,17 @@ const State = new StateSchema({
 
                   },
 
-                  winner: "",
+                  winner: "solution_1" as const,
 
                   verdict: "",
 
-            }),
+            })),
 
             {
                   reducer: (_, next) => next,
             }
 
       ),
-
 
       // --------------------------------------------------------
       // MODEL 1
@@ -705,7 +733,7 @@ const solver1Node: GraphNode<typeof State> = async (
 
 
       return {
-            solution_1: result,
+            solution_1: result as ReasoningSolution,
             generationTimeMs: {
                   solution_1: generationTimeMs,
                   solution_2: 0,
@@ -968,7 +996,7 @@ const solver2Node: GraphNode<typeof State> = async (
 
 
       return {
-            solution_2: result,
+            solution_2: result as ReasoningSolution,
             generationTimeMs: {
                   solution_1: 0,
                   solution_2: generationTimeMs,
@@ -1334,7 +1362,7 @@ const judgeNode: GraphNode<typeof State> = async (
 
       return {
 
-            judge: result,
+            judge: result as ReasoningJudgeOutput,
             judgeTimeMs,
 
       };

@@ -22,6 +22,14 @@ export type StandardInvokeOptions = {
       isBenchmark?: boolean;
 };
 
+type StandardJudgeRecommendation = {
+      solution_1_score: number;
+      solution_2_score: number;
+      solution_1_reasoning: string;
+      solution_2_reasoning: string;
+      winner: "solution_1" | "solution_2";
+};
+
 
 // --------------------------------------------------
 // Run metadata & Judge output schema
@@ -523,7 +531,7 @@ Compare both solutions and provide:
       );
 
       return {
-            judge_recommendation: result,
+            judge_recommendation: result as StandardJudgeRecommendation,
             judgeTimeMs,
       };
 };

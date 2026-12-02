@@ -26,9 +26,13 @@ type CONFIG = {
       readonly OPENROUTER_MODEL_2_NAME: string;
       readonly OPENROUTER_MODEL_3_NAME: string;
       readonly GROQ_JUDGE_MODEL: string;
+
+      readonly DATABASE_URL: string;
 }
 
 const config: CONFIG = {
+      DATABASE_URL: process.env.DATABASE_URL || "",
+
       GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
       GEMINI_MODEL: process.env.GEMINI_MODEL ?? "gemini-3.8-flash",
 
