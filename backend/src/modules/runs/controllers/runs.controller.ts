@@ -1,20 +1,45 @@
 import type { Request, Response } from "express";
 import mongoose from "mongoose";
-import { type IBattleRun } from "../../../models/types/battle.types.js";
 import { BattleRun } from "../../../models/db/battleRun.model.js";
-import type { RunsAnalyticsResult, ScenarioStabilityStats } from "../../../models/types/battle.types.js";
+import type { ScenarioStabilityStats } from "../../../models/types/battle.types.js";
+import type { SandboxExecutionReport, SolverKey } from "../../../models/types/coding.types.js";
+import {
+      buildCodingEloLeaderboardAndMatrix,
+      type CodingEloEntry,
+      type CodingEloMatchRecord,
+      type CodingEloMatrixCell,
+} from "../../../services/coding/codingElo.service.js";
+
+interface ModelMatrixEntry {
+      model: string;
+      matches: number;
+      wins: number;
+      winRate: number;
+      avgScore: number | null;
+      avgGenerationTimeMs: number;
+      avgTotalTimeMs: number;
+      codingMatches: number;
+      codingWins: number;
+      codingWinRate: number;
+      avgPassRate: number | null;
+      avgEdgeCasePassRate: number | null;
+      avgCodingJudgeScore: number | null;
+      codingElo: number | null;
+}
+
+interface CodingStatsSummary {
+      codingRunsCount: number;
+      avgPassRate: number | null;
+      avgEdgeCasePassRate: number | null;
+      avgCodingJudgeScore: number | null;
+      avgSandboxRuntimeMs: number | null;
+      suspiciousPassRuns: number;
+      leakDetectedRuns: number;
+}
 
 interface AggregatedAnalyticsResult {
       totalRunsAnalyzed: number;
-      modelMatrix: Array<{
-            model: string;
-            matches: number;
-            wins: number;
-            winRate: number;
-            avgScore: number | null;
-            avgGenerationTimeMs: number;
-            avgTotalTimeMs: number;
-      }>;
+      modelMatrix: ModelMatrixEntry[];
       positionBias: {
             pairedSwapGroups: number;
             consistentWinnerPairs: number;
@@ -27,6 +52,20 @@ interface AggregatedAnalyticsResult {
             avgLoserChars: number | null;
       };
       scenarioStability: ScenarioStabilityStats;
+      codingStats: CodingStatsSummary;
+      codingElo: {
+            targetModelElo: CodingEloEntry | null;
+            leaderboard: CodingEloEntry[];
+            matrix: CodingEloMatrixCell[];
+      };
+}
+
+function escapeRegex(value: string): string {
+      return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildCaseInsensitiveExactRegex(value: string): RegExp {
+      return new RegExp(`^${escapeRegex(value)}$`, "i");
 }
 
 function buildScoreExpr(slotPrefix: "solution_1" | "solution_2") {
@@ -58,6 +97,51 @@ function buildScoreExpr(slotPrefix: "solution_1" | "solution_2") {
       };
 }
 
+function buildCodingJudgeScoreExpr(slotPrefix: "solution_1" | "solution_2") {
+      return {
+            $cond: [
+                  { $eq: ["$mode", "coding"] },
+                  { $ifNull: [`$codingEval.${slotPrefix}_score`, null] },
+                  null,
+            ],
+      };
+}
+
+function buildCodingPassRateExpr(slotPrefix: "solution_1" | "solution_2") {
+      return {
+            $cond: [
+                  { $eq: ["$mode", "coding"] },
+                  {
+                        $ifNull: [
+                              `$codingEval.${slotPrefix}_pass_rate`,
+                              { $ifNull: [`$codingEval.sandbox.${slotPrefix}.passRate`, null] },
+                        ],
+                  },
+                  null,
+            ],
+      };
+}
+
+function buildCodingEdgePassRateExpr(slotPrefix: "solution_1" | "solution_2") {
+      return {
+            $cond: [
+                  { $eq: ["$mode", "coding"] },
+                  {
+                        $ifNull: [
+                              `$codingEval.edge_case_pass_rate.${slotPrefix}`,
+                              {
+                                    $ifNull: [
+                                          `$codingEval.sandbox.${slotPrefix}.edgeCasePassRate`,
+                                          null,
+                                    ],
+                              },
+                        ],
+                  },
+                  null,
+            ],
+      };
+}
+
 function buildWinnerSlotExpr() {
       return {
             $ifNull: [
@@ -72,11 +156,69 @@ function buildWinnerSlotExpr() {
       };
 }
 
+interface CodingRunLeanDoc {
+      mode?: string;
+      model_1?: string;
+      model_2?: string;
+      codingEval?: {
+            winner?: SolverKey;
+            sandbox?: {
+                  solution_1?: SandboxExecutionReport;
+                  solution_2?: SandboxExecutionReport;
+            };
+      };
+}
+
+async function computeCodingEloFromRuns(
+      eloScopeFilter: Record<string, unknown>,
+      targetModel: string | null
+): Promise<{
+      targetModelElo: CodingEloEntry | null;
+      leaderboard: CodingEloEntry[];
+      matrix: CodingEloMatrixCell[];
+}> {
+      const codingFilter: Record<string, unknown> = {
+            ...eloScopeFilter,
+            mode: "coding",
+      };
+
+      const docs = (await BattleRun.find(codingFilter)
+            .sort({ createdAt: 1, _id: 1 })
+            .select({ mode: 1, model_1: 1, model_2: 1, codingEval: 1 })
+            .lean()) as CodingRunLeanDoc[];
+
+      const records: CodingEloMatchRecord[] = [];
+      for (const doc of docs) {
+            const sb1 = doc.codingEval?.sandbox?.solution_1;
+            const sb2 = doc.codingEval?.sandbox?.solution_2;
+            if (!doc.model_1 || !doc.model_2 || !sb1 || !sb2) continue;
+
+            records.push({
+                  model_1: doc.model_1,
+                  model_2: doc.model_2,
+                  sandbox_1: sb1,
+                  sandbox_2: sb2,
+                  judgeWinner: doc.codingEval?.winner,
+            });
+      }
+
+      const { leaderboard, matrix } = buildCodingEloLeaderboardAndMatrix(records);
+      const targetModelElo = targetModel
+            ? leaderboard.find(
+                  (entry) => entry.model.toLowerCase() === targetModel.toLowerCase()
+            ) ?? null
+            : null;
+
+      return { targetModelElo, leaderboard, matrix };
+}
+
 async function runAnalyticsPipeline(
       matchFilter: Record<string, unknown>,
+      eloScopeFilter: Record<string, unknown>,
       targetModel: string | null = null
 ): Promise<AggregatedAnalyticsResult> {
       const winnerSlotExpr = buildWinnerSlotExpr();
+      const targetModelLower = targetModel ? targetModel.toLowerCase() : null;
 
       const [facetOutput] = await BattleRun.aggregate([
             { $match: matchFilter },
@@ -94,77 +236,22 @@ async function runAnalyticsPipeline(
                         winnerSlot: winnerSlotExpr,
                         s1Score: buildScoreExpr("solution_1"),
                         s2Score: buildScoreExpr("solution_2"),
+                        s1CodingPassRate: buildCodingPassRateExpr("solution_1"),
+                        s2CodingPassRate: buildCodingPassRateExpr("solution_2"),
+                        s1CodingEdgePassRate: buildCodingEdgePassRateExpr("solution_1"),
+                        s2CodingEdgePassRate: buildCodingEdgePassRateExpr("solution_2"),
+                        s1CodingJudgeScore: buildCodingJudgeScoreExpr("solution_1"),
+                        s2CodingJudgeScore: buildCodingJudgeScoreExpr("solution_2"),
                   },
             },
             {
                   $facet: {
                         totalRuns: [{ $count: "count" }],
 
-                        singleModelStats: targetModel
-                              ? [
-                                    {
-                                          $project: {
-                                                mode: 1,
-                                                opponent: {
-                                                      $cond: [
-                                                            { $eq: ["$model_1", targetModel] },
-                                                            "$model_2",
-                                                            "$model_1",
-                                                      ],
-                                                },
-                                                won: {
-                                                      $cond: [
-                                                            {
-                                                                  $or: [
-                                                                        {
-                                                                              $and: [
-                                                                                    { $eq: ["$model_1", targetModel] },
-                                                                                    { $eq: ["$winnerSlot", "solution_1"] },
-                                                                              ],
-                                                                        },
-                                                                        {
-                                                                              $and: [
-                                                                                    { $eq: ["$model_2", targetModel] },
-                                                                                    { $eq: ["$winnerSlot", "solution_2"] },
-                                                                              ],
-                                                                        },
-                                                                  ],
-                                                            },
-                                                            1,
-                                                            0,
-                                                      ],
-                                                },
-                                                score: {
-                                                      $cond: [
-                                                            { $eq: ["$model_1", targetModel] },
-                                                            "$s1Score",
-                                                            "$s2Score",
-                                                      ],
-                                                },
-                                                genTimeMs: {
-                                                      $cond: [
-                                                            { $eq: ["$model_1", targetModel] },
-                                                            { $ifNull: ["$timings.generationTimeMs.solution_1", 0] },
-                                                            { $ifNull: ["$timings.generationTimeMs.solution_2", 0] },
-                                                      ],
-                                                },
-                                          },
-                                    },
-                                    {
-                                          $group: {
-                                                _id: "$mode",
-                                                matches: { $sum: 1 },
-                                                wins: { $sum: "$won" },
-                                                avgScore: { $avg: "$score" },
-                                                avgGenTimeMs: { $avg: "$genTimeMs" },
-                                          },
-                                    },
-                              ]
-                              : [],
-
                         modelMatrix: [
                               {
                                     $project: {
+                                          isCoding: { $eq: ["$mode", "coding"] },
                                           participants: [
                                                 {
                                                       model: "$model_1",
@@ -185,6 +272,9 @@ async function runAnalyticsPipeline(
                                                       totalTimeMs: {
                                                             $ifNull: ["$timings.totalTimeMs", 0],
                                                       },
+                                                      codingPassRate: "$s1CodingPassRate",
+                                                      codingEdgePassRate: "$s1CodingEdgePassRate",
+                                                      codingJudgeScore: "$s1CodingJudgeScore",
                                                 },
                                                 {
                                                       model: "$model_2",
@@ -205,11 +295,26 @@ async function runAnalyticsPipeline(
                                                       totalTimeMs: {
                                                             $ifNull: ["$timings.totalTimeMs", 0],
                                                       },
+                                                      codingPassRate: "$s2CodingPassRate",
+                                                      codingEdgePassRate: "$s2CodingEdgePassRate",
+                                                      codingJudgeScore: "$s2CodingJudgeScore",
                                                 },
                                           ],
                                     },
                               },
                               { $unwind: "$participants" },
+                              ...(targetModel
+                                    ? [
+                                          {
+                                                $match: {
+                                                      "participants.model":
+                                                            buildCaseInsensitiveExactRegex(
+                                                                  targetModel
+                                                            ),
+                                                },
+                                          },
+                                    ]
+                                    : []),
                               {
                                     $group: {
                                           _id: "$participants.model",
@@ -235,6 +340,107 @@ async function runAnalyticsPipeline(
                                           },
                                           genTimeSum: { $sum: "$participants.genTimeMs" },
                                           totalTimeSum: { $sum: "$participants.totalTimeMs" },
+                                          codingMatches: {
+                                                $sum: { $cond: ["$isCoding", 1, 0] },
+                                          },
+                                          codingWins: {
+                                                $sum: {
+                                                      $cond: [
+                                                            {
+                                                                  $and: [
+                                                                        "$isCoding",
+                                                                        { $eq: ["$participants.won", 1] },
+                                                                  ],
+                                                            },
+                                                            1,
+                                                            0,
+                                                      ],
+                                                },
+                                          },
+                                          codingPassSum: {
+                                                $sum: {
+                                                      $cond: [
+                                                            {
+                                                                  $and: [
+                                                                        "$isCoding",
+                                                                        { $ne: ["$participants.codingPassRate", null] },
+                                                                  ],
+                                                            },
+                                                            "$participants.codingPassRate",
+                                                            0,
+                                                      ],
+                                                },
+                                          },
+                                          codingPassCount: {
+                                                $sum: {
+                                                      $cond: [
+                                                            {
+                                                                  $and: [
+                                                                        "$isCoding",
+                                                                        { $ne: ["$participants.codingPassRate", null] },
+                                                                  ],
+                                                            },
+                                                            1,
+                                                            0,
+                                                      ],
+                                                },
+                                          },
+                                          codingEdgeSum: {
+                                                $sum: {
+                                                      $cond: [
+                                                            {
+                                                                  $and: [
+                                                                        "$isCoding",
+                                                                        { $ne: ["$participants.codingEdgePassRate", null] },
+                                                                  ],
+                                                            },
+                                                            "$participants.codingEdgePassRate",
+                                                            0,
+                                                      ],
+                                                },
+                                          },
+                                          codingEdgeCount: {
+                                                $sum: {
+                                                      $cond: [
+                                                            {
+                                                                  $and: [
+                                                                        "$isCoding",
+                                                                        { $ne: ["$participants.codingEdgePassRate", null] },
+                                                                  ],
+                                                            },
+                                                            1,
+                                                            0,
+                                                      ],
+                                                },
+                                          },
+                                          codingJudgeSum: {
+                                                $sum: {
+                                                      $cond: [
+                                                            {
+                                                                  $and: [
+                                                                        "$isCoding",
+                                                                        { $ne: ["$participants.codingJudgeScore", null] },
+                                                                  ],
+                                                            },
+                                                            "$participants.codingJudgeScore",
+                                                            0,
+                                                      ],
+                                                },
+                                          },
+                                          codingJudgeCount: {
+                                                $sum: {
+                                                      $cond: [
+                                                            {
+                                                                  $and: [
+                                                                        "$isCoding",
+                                                                        { $ne: ["$participants.codingJudgeScore", null] },
+                                                                  ],
+                                                            },
+                                                            1,
+                                                            0,
+                                                      ],
+                                                },
+                                          },
                                     },
                               },
                               {
@@ -250,12 +456,7 @@ async function runAnalyticsPipeline(
                                                             $round: [
                                                                   {
                                                                         $multiply: [
-                                                                              {
-                                                                                    $divide: [
-                                                                                          "$wins",
-                                                                                          "$matches",
-                                                                                    ],
-                                                                              },
+                                                                              { $divide: ["$wins", "$matches"] },
                                                                               100,
                                                                         ],
                                                                   },
@@ -270,12 +471,7 @@ async function runAnalyticsPipeline(
                                                       { $gt: ["$scoreCount", 0] },
                                                       {
                                                             $round: [
-                                                                  {
-                                                                        $divide: [
-                                                                              "$scoreSum",
-                                                                              "$scoreCount",
-                                                                        ],
-                                                                  },
+                                                                  { $divide: ["$scoreSum", "$scoreCount"] },
                                                                   2,
                                                             ],
                                                       },
@@ -287,12 +483,7 @@ async function runAnalyticsPipeline(
                                                       { $gt: ["$matches", 0] },
                                                       {
                                                             $round: [
-                                                                  {
-                                                                        $divide: [
-                                                                              "$genTimeSum",
-                                                                              "$matches",
-                                                                        ],
-                                                                  },
+                                                                  { $divide: ["$genTimeSum", "$matches"] },
                                                                   0,
                                                             ],
                                                       },
@@ -304,21 +495,283 @@ async function runAnalyticsPipeline(
                                                       { $gt: ["$matches", 0] },
                                                       {
                                                             $round: [
-                                                                  {
-                                                                        $divide: [
-                                                                              "$totalTimeSum",
-                                                                              "$matches",
-                                                                        ],
-                                                                  },
+                                                                  { $divide: ["$totalTimeSum", "$matches"] },
                                                                   0,
                                                             ],
                                                       },
                                                       0,
                                                 ],
                                           },
+                                          codingMatches: 1,
+                                          codingWins: 1,
+                                          codingWinRate: {
+                                                $cond: [
+                                                      { $gt: ["$codingMatches", 0] },
+                                                      {
+                                                            $round: [
+                                                                  {
+                                                                        $multiply: [
+                                                                              {
+                                                                                    $divide: [
+                                                                                          "$codingWins",
+                                                                                          "$codingMatches",
+                                                                                    ],
+                                                                              },
+                                                                              100,
+                                                                        ],
+                                                                  },
+                                                                  2,
+                                                            ],
+                                                      },
+                                                      0,
+                                                ],
+                                          },
+                                          avgPassRate: {
+                                                $cond: [
+                                                      { $gt: ["$codingPassCount", 0] },
+                                                      {
+                                                            $round: [
+                                                                  {
+                                                                        $divide: [
+                                                                              "$codingPassSum",
+                                                                              "$codingPassCount",
+                                                                        ],
+                                                                  },
+                                                                  4,
+                                                            ],
+                                                      },
+                                                      null,
+                                                ],
+                                          },
+                                          avgEdgeCasePassRate: {
+                                                $cond: [
+                                                      { $gt: ["$codingEdgeCount", 0] },
+                                                      {
+                                                            $round: [
+                                                                  {
+                                                                        $divide: [
+                                                                              "$codingEdgeSum",
+                                                                              "$codingEdgeCount",
+                                                                        ],
+                                                                  },
+                                                                  4,
+                                                            ],
+                                                      },
+                                                      null,
+                                                ],
+                                          },
+                                          avgCodingJudgeScore: {
+                                                $cond: [
+                                                      { $gt: ["$codingJudgeCount", 0] },
+                                                      {
+                                                            $round: [
+                                                                  {
+                                                                        $divide: [
+                                                                              "$codingJudgeSum",
+                                                                              "$codingJudgeCount",
+                                                                        ],
+                                                                  },
+                                                                  2,
+                                                            ],
+                                                      },
+                                                      null,
+                                                ],
+                                          },
                                     },
                               },
                               { $sort: { winRate: -1, avgScore: -1, model: 1 } },
+                        ],
+
+                        codingStats: [
+                              { $match: { mode: "coding" } },
+                              {
+                                    $project: {
+                                          model_1: 1,
+                                          model_2: 1,
+                                          passRate1: "$s1CodingPassRate",
+                                          passRate2: "$s2CodingPassRate",
+                                          edgeRate1: "$s1CodingEdgePassRate",
+                                          edgeRate2: "$s2CodingEdgePassRate",
+                                          judgeScore1: "$s1CodingJudgeScore",
+                                          judgeScore2: "$s2CodingJudgeScore",
+                                          sbRuntime1: "$codingEval.sandbox.solution_1.avgRuntimeMs",
+                                          sbRuntime2: "$codingEval.sandbox.solution_2.avgRuntimeMs",
+                                          suspicious1: {
+                                                $eq: [
+                                                      "$codingEval.audit.solution_1_suspicious_pass",
+                                                      true,
+                                                ],
+                                          },
+                                          suspicious2: {
+                                                $eq: [
+                                                      "$codingEval.audit.solution_2_suspicious_pass",
+                                                      true,
+                                                ],
+                                          },
+                                          leakDetected: {
+                                                $eq: ["$codingEval.audit.solution_leak_detected", true],
+                                          },
+                                    },
+                              },
+                              {
+                                    $project: {
+                                          runPassAvg: targetModelLower
+                                                ? {
+                                                      $cond: [
+                                                            {
+                                                                  $eq: [
+                                                                        { $toLower: "$model_1" },
+                                                                        targetModelLower,
+                                                                  ],
+                                                            },
+                                                            "$passRate1",
+                                                            "$passRate2",
+                                                      ],
+                                                }
+                                                : {
+                                                      $avg: {
+                                                            $filter: {
+                                                                  input: ["$passRate1", "$passRate2"],
+                                                                  as: "x",
+                                                                  cond: { $ne: ["$$x", null] },
+                                                            },
+                                                      },
+                                                },
+                                          runEdgeAvg: targetModelLower
+                                                ? {
+                                                      $cond: [
+                                                            {
+                                                                  $eq: [
+                                                                        { $toLower: "$model_1" },
+                                                                        targetModelLower,
+                                                                  ],
+                                                            },
+                                                            "$edgeRate1",
+                                                            "$edgeRate2",
+                                                      ],
+                                                }
+                                                : {
+                                                      $avg: {
+                                                            $filter: {
+                                                                  input: ["$edgeRate1", "$edgeRate2"],
+                                                                  as: "x",
+                                                                  cond: { $ne: ["$$x", null] },
+                                                            },
+                                                      },
+                                                },
+                                          runJudgeAvg: targetModelLower
+                                                ? {
+                                                      $cond: [
+                                                            {
+                                                                  $eq: [
+                                                                        { $toLower: "$model_1" },
+                                                                        targetModelLower,
+                                                                  ],
+                                                            },
+                                                            "$judgeScore1",
+                                                            "$judgeScore2",
+                                                      ],
+                                                }
+                                                : {
+                                                      $avg: {
+                                                            $filter: {
+                                                                  input: ["$judgeScore1", "$judgeScore2"],
+                                                                  as: "x",
+                                                                  cond: { $ne: ["$$x", null] },
+                                                            },
+                                                      },
+                                                },
+                                          runRuntimeAvg: targetModelLower
+                                                ? {
+                                                      $cond: [
+                                                            {
+                                                                  $eq: [
+                                                                        { $toLower: "$model_1" },
+                                                                        targetModelLower,
+                                                                  ],
+                                                            },
+                                                            "$sbRuntime1",
+                                                            "$sbRuntime2",
+                                                      ],
+                                                }
+                                                : {
+                                                      $avg: {
+                                                            $filter: {
+                                                                  input: ["$sbRuntime1", "$sbRuntime2"],
+                                                                  as: "x",
+                                                                  cond: { $ne: ["$$x", null] },
+                                                            },
+                                                      },
+                                                },
+                                          suspiciousAny: targetModelLower
+                                                ? {
+                                                      $cond: [
+                                                            {
+                                                                  $eq: [
+                                                                        { $toLower: "$model_1" },
+                                                                        targetModelLower,
+                                                                  ],
+                                                            },
+                                                            "$suspicious1",
+                                                            "$suspicious2",
+                                                      ],
+                                                }
+                                                : { $or: ["$suspicious1", "$suspicious2"] },
+                                          leakDetected: 1,
+                                    },
+                              },
+                              {
+                                    $group: {
+                                          _id: null,
+                                          codingRunsCount: { $sum: 1 },
+                                          avgPassRate: { $avg: "$runPassAvg" },
+                                          avgEdgeCasePassRate: { $avg: "$runEdgeAvg" },
+                                          avgCodingJudgeScore: { $avg: "$runJudgeAvg" },
+                                          avgSandboxRuntimeMs: { $avg: "$runRuntimeAvg" },
+                                          suspiciousPassRuns: {
+                                                $sum: { $cond: ["$suspiciousAny", 1, 0] },
+                                          },
+                                          leakDetectedRuns: {
+                                                $sum: { $cond: ["$leakDetected", 1, 0] },
+                                          },
+                                    },
+                              },
+                              {
+                                    $project: {
+                                          _id: 0,
+                                          codingRunsCount: 1,
+                                          avgPassRate: {
+                                                $cond: [
+                                                      { $ne: ["$avgPassRate", null] },
+                                                      { $round: ["$avgPassRate", 4] },
+                                                      null,
+                                                ],
+                                          },
+                                          avgEdgeCasePassRate: {
+                                                $cond: [
+                                                      { $ne: ["$avgEdgeCasePassRate", null] },
+                                                      { $round: ["$avgEdgeCasePassRate", 4] },
+                                                      null,
+                                                ],
+                                          },
+                                          avgCodingJudgeScore: {
+                                                $cond: [
+                                                      { $ne: ["$avgCodingJudgeScore", null] },
+                                                      { $round: ["$avgCodingJudgeScore", 2] },
+                                                      null,
+                                                ],
+                                          },
+                                          avgSandboxRuntimeMs: {
+                                                $cond: [
+                                                      { $ne: ["$avgSandboxRuntimeMs", null] },
+                                                      { $round: ["$avgSandboxRuntimeMs", 0] },
+                                                      null,
+                                                ],
+                                          },
+                                          suspiciousPassRuns: 1,
+                                          leakDetectedRuns: 1,
+                                    },
+                              },
                         ],
 
                         positionBias: [
@@ -646,14 +1099,29 @@ async function runAnalyticsPipeline(
             },
       ]);
 
+      const codingEloSection = await computeCodingEloFromRuns(eloScopeFilter, targetModel);
+      const eloByModel = new Map<string, number>();
+      for (const entry of codingEloSection.leaderboard) {
+            eloByModel.set(entry.model.toLowerCase(), entry.elo);
+      }
+
+      const rawMatrix = (facetOutput?.modelMatrix ?? []) as Array<
+            Omit<ModelMatrixEntry, "codingElo">
+      >;
+      const modelMatrix: ModelMatrixEntry[] = rawMatrix.map((row) => ({
+            ...row,
+            codingElo: eloByModel.get(row.model.toLowerCase()) ?? null,
+      }));
+
       const totalRunsAnalyzed = facetOutput?.totalRuns?.[0]?.count ?? 0;
       const biasDoc = facetOutput?.positionBias?.[0];
       const verbDoc = facetOutput?.verbosityStats?.[0];
       const stabilityDoc = facetOutput?.scenarioStability?.[0];
+      const codingDoc = facetOutput?.codingStats?.[0];
 
       return {
             totalRunsAnalyzed,
-            modelMatrix: facetOutput?.modelMatrix ?? [],
+            modelMatrix,
             positionBias: {
                   pairedSwapGroups: biasDoc?.pairedSwapGroups ?? 0,
                   consistentWinnerPairs: biasDoc?.consistentWinnerPairs ?? 0,
@@ -671,6 +1139,16 @@ async function runAnalyticsPipeline(
                   splitDecisionGroups: stabilityDoc?.splitDecisionGroups ?? 0,
                   consistencyRate: stabilityDoc?.consistencyRate ?? null,
             },
+            codingStats: {
+                  codingRunsCount: codingDoc?.codingRunsCount ?? 0,
+                  avgPassRate: codingDoc?.avgPassRate ?? null,
+                  avgEdgeCasePassRate: codingDoc?.avgEdgeCasePassRate ?? null,
+                  avgCodingJudgeScore: codingDoc?.avgCodingJudgeScore ?? null,
+                  avgSandboxRuntimeMs: codingDoc?.avgSandboxRuntimeMs ?? null,
+                  suspiciousPassRuns: codingDoc?.suspiciousPassRuns ?? 0,
+                  leakDetectedRuns: codingDoc?.leakDetectedRuns ?? 0,
+            },
+            codingElo: codingEloSection,
       };
 }
 
@@ -691,8 +1169,12 @@ export async function listBattleRuns(req: Request, res: Response): Promise<void>
             if (typeof isBenchmark === "string" && isBenchmark !== "") {
                   filter["runMetadata.isBenchmark"] = isBenchmark === "true";
             }
-            if (typeof model_1 === "string" && model_1) filter.model_1 = model_1;
-            if (typeof model_2 === "string" && model_2) filter.model_2 = model_2;
+            if (typeof model_1 === "string" && model_1) {
+                  filter.model_1 = buildCaseInsensitiveExactRegex(model_1.trim());
+            }
+            if (typeof model_2 === "string" && model_2) {
+                  filter.model_2 = buildCaseInsensitiveExactRegex(model_2.trim());
+            }
             if (typeof scenarioId === "string" && scenarioId) {
                   filter["runMetadata.scenarioId"] = scenarioId;
             }
@@ -728,19 +1210,21 @@ export async function getRunsAnalytics(req: Request, res: Response): Promise<voi
             const { mode, includeNonBenchmark, model } = req.query;
             const targetModel = typeof model === "string" && model.trim() ? model.trim() : null;
 
-            const filter: Record<string, unknown> = {};
+            const eloScopeFilter: Record<string, unknown> = {};
             if (includeNonBenchmark !== "true") {
-                  filter["runMetadata.isBenchmark"] = true;
+                  eloScopeFilter["runMetadata.isBenchmark"] = true;
             }
             if (typeof mode === "string" && mode) {
-                  filter.mode = mode;
+                  eloScopeFilter.mode = mode;
             }
 
+            const filter: Record<string, unknown> = { ...eloScopeFilter };
             if (targetModel) {
-                  filter.$or = [{ model_1: targetModel }, { model_2: targetModel }];
+                  const modelRegex = buildCaseInsensitiveExactRegex(targetModel);
+                  filter.$or = [{ model_1: modelRegex }, { model_2: modelRegex }];
             }
 
-            const analytics = await runAnalyticsPipeline(filter, targetModel);
+            const analytics = await runAnalyticsPipeline(filter, eloScopeFilter, targetModel);
 
             res.json({
                   success: true,
