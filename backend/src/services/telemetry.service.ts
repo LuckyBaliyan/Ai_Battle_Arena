@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { BattleRun } from "../models/db/battleRun.model.js";
-import { type BattleMode, type IBattleRun } from "../models/types/schema.types.js";
+import { type BattleMode, type IBattleRun } from "../models/types/battle.types.js";
 
 export interface SaveBattleRunInput {
       prompt: string;

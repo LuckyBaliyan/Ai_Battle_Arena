@@ -1,4 +1,4 @@
-import mongoose, { Schema, Document, Model } from "mongoose";
+import mongoose, { Schema, Model } from "mongoose";
 
 import {
       TimingMetrics,
@@ -8,9 +8,7 @@ import {
       ReasoningStageArtifact,
       CodingEvaluation,
       IBattleRun,
-      RunMetadata
-} from "../types/schema.types.js"
-
+} from "../types/battle.types.js";
 
 const RunMetadataSchema = new Schema(
       {
@@ -105,6 +103,57 @@ const ReasoningEvalSchema = new Schema<ReasoningEvaluation>(
       { _id: false }
 );
 
+const SandboxCaseResultSchema = new Schema(
+      {
+            testCaseId: { type: String, default: "" },
+            isEdgeCase: { type: Boolean, default: false },
+            passed: { type: Boolean, default: false },
+            status: { type: String, default: "WRONG_ANSWER" },
+            runtimeMs: { type: Number, default: 0 },
+            memoryKb: { type: Number },
+            actualOutput: { type: String, default: "" },
+            errorMessage: { type: String, default: "" },
+      },
+      { _id: false }
+);
+
+const SandboxReportSchema = new Schema(
+      {
+            solverKey: {
+                  type: String,
+                  enum: ["solution_1", "solution_2"],
+            },
+            allPassed: { type: Boolean, default: false },
+            passedCount: { type: Number, default: 0 },
+            totalCount: { type: Number, default: 0 },
+            passRate: { type: Number, default: 0 },
+            edgeCasesPassed: { type: Number, default: 0 },
+            edgeCasesTotal: { type: Number, default: 0 },
+            edgeCasePassRate: { type: Number, default: 0 },
+            maxRuntimeMs: { type: Number, default: 0 },
+            avgRuntimeMs: { type: Number, default: 0 },
+            peakMemoryKb: { type: Number },
+            oracleAgrees: { type: Boolean },
+            suspiciousPass: { type: Boolean, default: false },
+            suspiciousReasons: { type: [String], default: [] },
+            caseResults: { type: [SandboxCaseResultSchema], default: [] },
+      },
+      { _id: false }
+);
+
+const CodingAuditSchema = new Schema(
+      {
+            solution_1_suspicious_pass: { type: Boolean, default: false },
+            solution_2_suspicious_pass: { type: Boolean, default: false },
+            solution_1_suspicious_reasons: { type: [String], default: [] },
+            solution_2_suspicious_reasons: { type: [String], default: [] },
+            solution_leak_detected: { type: Boolean, default: false },
+            leak_signals: { type: [String], default: [] },
+            after_model_cutoff: { type: Boolean },
+      },
+      { _id: false }
+);
+
 const CodingEvalSchema = new Schema<CodingEvaluation>(
       {
             solution_1_code: { type: String, default: "" },
@@ -115,14 +164,43 @@ const CodingEvalSchema = new Schema<CodingEvaluation>(
                   solution_1: { type: Number, default: 0 },
                   solution_2: { type: Number, default: 0 },
             },
+            solution_1_score: { type: Number, default: 0 },
+            solution_2_score: { type: Number, default: 0 },
+            solution_1_reasoning: { type: String, default: "" },
+            solution_2_reasoning: { type: String, default: "" },
+            sandbox: {
+                  solution_1: { type: SandboxReportSchema },
+                  solution_2: { type: SandboxReportSchema },
+            },
+            audit: { type: CodingAuditSchema },
             winner: { type: String, enum: ["solution_1", "solution_2"] },
             verdict: { type: String, default: "" },
       },
       { _id: false }
 );
 
+const CodingProblemSummarySchema = new Schema(
+      {
+            scenarioId: { type: String, default: "" },
+            title: { type: String, default: "" },
+            language: { type: String, default: "javascript" },
+            difficulty: { type: String, default: "unknown" },
+            sourceUrl: { type: String, default: "" },
+            timeLimitMs: { type: Number, default: 2000 },
+            memoryLimitMb: { type: Number, default: 256 },
+      },
+      { _id: false }
+);
+
 const BattleRunSchema = new Schema<IBattleRun>(
       {
+            runId: { type: String, index: true },
+            status: {
+                  type: String,
+                  enum: ["streaming", "completed", "failed"],
+                  default: "completed",
+            },
+            errorMessage: { type: String, default: "" },
             prompt: { type: String, required: true },
             mode: {
                   type: String,
@@ -133,14 +211,20 @@ const BattleRunSchema = new Schema<IBattleRun>(
             model_2: { type: String, required: true },
             judgeModel: { type: String, default: "groq-gpt-oss-120b" },
             runMetadata: { type: RunMetadataSchema, required: true },
+            problem: { type: CodingProblemSummarySchema },
             solutions: {
                   solution_1: { type: Schema.Types.Mixed, default: "" },
                   solution_2: { type: Schema.Types.Mixed, default: "" },
+            },
+            responseCharLengths: {
+                  solution_1: { type: Number, default: 0 },
+                  solution_2: { type: Number, default: 0 },
             },
             standardEval: { type: StandardEvalSchema },
             reasoningEval: { type: ReasoningEvalSchema },
             codingEval: { type: CodingEvalSchema },
             timings: { type: TimingSchema, required: true },
+            completedAt: { type: Date },
       },
       {
             timestamps: true,

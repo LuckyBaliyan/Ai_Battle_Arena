@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
 import mongoose from "mongoose";
-import { type IBattleRun } from "../../../models/types/schema.types.js";
+import { type IBattleRun } from "../../../models/types/battle.types.js";
 import { BattleRun } from "../../../models/db/battleRun.model.js";
-import type { RunsAnalyticsResult, ScenarioStabilityStats } from "../../../models/types/schema.types.js";
+import type { RunsAnalyticsResult, ScenarioStabilityStats } from "../../../models/types/battle.types.js";
 
 interface AggregatedAnalyticsResult {
       totalRunsAnalyzed: number;
