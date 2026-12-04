@@ -7,6 +7,7 @@ import {
       finalizeCodingBattleRun,
 } from "../../../services/coding/codingBattleRun.service.js";
 import type { CodingBattleRunPayload } from "../../../models/types/coding.types.js";
+import { afterCodingBattleCompleted } from "../../../services/coding/syncCodingEloForums.service.js";
 
 type FlushableResponse = Response & { flush?: () => void };
 
@@ -163,8 +164,23 @@ export async function streamCodingBattle(req: Request, res: Response) {
 
             if (clientAborted) {
                   await deleteCodingBattleRun(runId);
+                  await afterCodingBattleCompleted({
+                        mode: "coding",
+                        status: "completed",
+                        runMetadata: {
+                              isBenchmark: normalizedProblem.isBenchmark,
+                        },
+                  });
                   return;
             }
+
+            await afterCodingBattleCompleted({
+                  mode: "coding",
+                  status: "completed",
+                  runMetadata: {
+                        isBenchmark: normalizedProblem.isBenchmark,
+                  },
+            });
 
             console.log(`[SSE ${runId}] DB finalized, sending coding_battle_completed`);
             sendSseEvent(sseRes, "coding_battle_completed", {
@@ -180,13 +196,13 @@ export async function streamCodingBattle(req: Request, res: Response) {
             console.error(`[SSE ${runId}] Error:`, err);
 
             await deleteCodingBattleRun(runId);
-
-            if (!clientAborted) {
-                  sendSseEvent(sseRes, "coding_battle_error", {
-                        runId,
-                        error: message,
-                  });
-            }
+            await afterCodingBattleCompleted({
+                  mode: "coding",
+                  status: "completed",
+                  runMetadata: {
+                        isBenchmark: normalizedProblem.isBenchmark,
+                  },
+            });
       } finally {
             clearInterval(heartbeat);
             if (!sseRes.writableEnded && !sseRes.destroyed) {

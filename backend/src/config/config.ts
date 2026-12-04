@@ -30,10 +30,19 @@ type CONFIG = {
       readonly GROQ_JUDGE_MODEL: string;
 
       readonly DATABASE_URL: string;
+      readonly JWT_SECRET: string;
+      readonly JWT_EXPIRES_IN: string;
+      readonly COOKIE_NAME : string;
+      readonly NODE_ENV: string;
 }
 
 const config: CONFIG = {
       DATABASE_URL: process.env.DATABASE_URL || "",
+
+      JWT_SECRET : process.env.JWT_SECRET || "",
+      JWT_EXPIRES_IN : process.env.JWT_EXPIRES_IN || "",
+      COOKIE_NAME : process.env.COOKIE_NAME || "",
+      NODE_ENV : process.env.NODE_ENV || "",
 
       GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
       GEMINI_MODEL: process.env.GEMINI_MODEL ?? "gemini-3.8-flash",
