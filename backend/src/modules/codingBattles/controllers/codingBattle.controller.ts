@@ -30,6 +30,7 @@ function hasBothNonEmptySolutions(payload: CodingBattleRunPayload | undefined | 
 
 export async function streamCodingBattle(req: Request, res: Response) {
       const sseRes = res as FlushableResponse;
+      const userId = req.user?.id ?? null;
       const runId = (req.body?.runId as string | undefined) || crypto.randomUUID();
       const model_1 = String(req.body?.model_1 ?? req.body?.model1 ?? "groq-gpt-oss-120b");
       const model_2 = String(req.body?.model_2 ?? req.body?.model2 ?? "cohere");
@@ -81,6 +82,7 @@ export async function streamCodingBattle(req: Request, res: Response) {
 
       try {
             await createInitialCodingBattleRun({
+                  userId,
                   runId,
                   prompt: promptSummary,
                   model_1,

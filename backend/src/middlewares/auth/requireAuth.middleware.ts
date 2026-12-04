@@ -17,6 +17,13 @@ declare global {
       }
 }
 
+interface LeanAuthUserDoc {
+      _id: unknown;
+      name: string;
+      email: string;
+      role: "user" | "admin";
+}
+
 function extractToken(req: Request): string | null {
       const cookieToken = req.cookies?.[AUTH_COOKIE_NAME];
       if (typeof cookieToken === "string" && cookieToken.trim()) {
@@ -29,6 +36,24 @@ function extractToken(req: Request): string | null {
       }
 
       return null;
+}
+
+async function resolveAuthenticatedUser(token: string): Promise<AuthenticatedUser | null> {
+      const decoded = verifyAuthToken(token);
+      const userDoc = (await User.findById(decoded.userId)
+            .select("_id name email role")
+            .lean()) as LeanAuthUserDoc | null;
+
+      if (!userDoc) {
+            return null;
+      }
+
+      return {
+            id: String(userDoc._id),
+            name: userDoc.name,
+            email: userDoc.email,
+            role: userDoc.role,
+      };
 }
 
 export async function requireAuth(
@@ -46,12 +71,8 @@ export async function requireAuth(
                   return;
             }
 
-            const decoded = verifyAuthToken(token);
-            const userDoc = await User.findById(decoded.userId)
-                  .select("_id name email role")
-                  .lean();
-
-            if (!userDoc) {
+            const user = await resolveAuthenticatedUser(token);
+            if (!user) {
                   res.status(401).json({
                         success: false,
                         message: "User no longer exists",
@@ -59,13 +80,7 @@ export async function requireAuth(
                   return;
             }
 
-            req.user = {
-                  id: String(userDoc._id),
-                  name: userDoc.name,
-                  email: userDoc.email,
-                  role: userDoc.role,
-            };
-
+            req.user = user;
             next();
       } catch {
             res.status(401).json({
@@ -73,4 +88,24 @@ export async function requireAuth(
                   message: "Invalid or expired token",
             });
       }
+}
+
+export async function optionalAuth(
+      req: Request,
+      _res: Response,
+      next: NextFunction
+): Promise<void> {
+      try {
+            const token = extractToken(req);
+            if (token) {
+                  const user = await resolveAuthenticatedUser(token);
+                  if (user) {
+                        req.user = user;
+                  }
+            }
+      } catch {
+            // Invalid/expired token ignored in optionalAuth; protected handlers check req.user when scope=user
+      }
+
+      next();
 }

@@ -37,7 +37,21 @@ interface CodingStatsSummary {
       leakDetectedRuns: number;
 }
 
+export interface ActivityHeatmapDay {
+      date: string;
+      count: number;
+}
+
+export interface UserActivityHeatmapSummary {
+      days: ActivityHeatmapDay[];
+      totalBattles: number;
+      activeDaysCount: number;
+      currentStreakDays: number;
+      longestStreakDays: number;
+}
+
 interface AggregatedAnalyticsResult {
+      scope: "user" | "global";
       totalRunsAnalyzed: number;
       modelMatrix: ModelMatrixEntry[];
       positionBias: {
@@ -58,6 +72,7 @@ interface AggregatedAnalyticsResult {
             leaderboard: CodingEloEntry[];
             matrix: CodingEloMatrixCell[];
       };
+      activityHeatmap: UserActivityHeatmapSummary | null;
 }
 
 function escapeRegex(value: string): string {
@@ -66,6 +81,123 @@ function escapeRegex(value: string): string {
 
 function buildCaseInsensitiveExactRegex(value: string): RegExp {
       return new RegExp(`^${escapeRegex(value)}$`, "i");
+}
+
+function toUserObjectId(rawUserId: unknown): mongoose.Types.ObjectId | null {
+      if (!rawUserId || typeof rawUserId !== "string") return null;
+      return mongoose.Types.ObjectId.isValid(rawUserId)
+            ? new mongoose.Types.ObjectId(rawUserId)
+            : null;
+}
+
+function formatDateInTimezone(date: Date, timeZone = "Asia/Kolkata"): string {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+      }).formatToParts(date);
+
+      const year = parts.find((p) => p.type === "year")?.value ?? "1970";
+      const month = parts.find((p) => p.type === "month")?.value ?? "01";
+      const day = parts.find((p) => p.type === "day")?.value ?? "01";
+      return `${year}-${month}-${day}`;
+}
+
+function shiftDateString(dateStr: string, deltaDays: number): string {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const utcDate = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays));
+      return utcDate.toISOString().slice(0, 10);
+}
+
+function computeStreaks(dayCounts: ActivityHeatmapDay[], todayStr: string): {
+      currentStreakDays: number;
+      longestStreakDays: number;
+} {
+      const activeDates = new Set(
+            dayCounts.filter((item) => item.count > 0).map((item) => item.date)
+      );
+
+      if (activeDates.size === 0) {
+            return { currentStreakDays: 0, longestStreakDays: 0 };
+      }
+
+      const sortedDates = Array.from(activeDates).sort();
+      let longestStreakDays = 1;
+      let runningStreak = 1;
+
+      for (let i = 1; i < sortedDates.length; i++) {
+            if (shiftDateString(sortedDates[i - 1], 1) === sortedDates[i]) {
+                  runningStreak += 1;
+                  if (runningStreak > longestStreakDays) {
+                        longestStreakDays = runningStreak;
+                  }
+            } else {
+                  runningStreak = 1;
+            }
+      }
+
+      let currentStreakDays = 0;
+      let cursor = activeDates.has(todayStr)
+            ? todayStr
+            : activeDates.has(shiftDateString(todayStr, -1))
+                  ? shiftDateString(todayStr, -1)
+                  : null;
+
+      while (cursor && activeDates.has(cursor)) {
+            currentStreakDays += 1;
+            cursor = shiftDateString(cursor, -1);
+      }
+
+      return { currentStreakDays, longestStreakDays };
+}
+
+async function computeUserActivityHeatmap(
+      userObjectId: mongoose.Types.ObjectId,
+      lookbackDays = 365
+): Promise<UserActivityHeatmapSummary> {
+      const now = new Date();
+      const startDate = new Date(now.getTime() - lookbackDays * 24 * 60 * 60 * 1000);
+
+      const rawDaily = await BattleRun.aggregate<{ _id: string; count: number }>([
+            {
+                  $match: {
+                        userId: userObjectId,
+                        createdAt: { $gte: startDate },
+                  },
+            },
+            {
+                  $group: {
+                        _id: {
+                              $dateToString: {
+                                    format: "%Y-%m-%d",
+                                    date: { $ifNull: ["$completedAt", "$createdAt"] },
+                                    timezone: "Asia/Kolkata",
+                              },
+                        },
+                        count: { $sum: 1 },
+                  },
+            },
+            { $sort: { _id: 1 } },
+      ]);
+
+      const days: ActivityHeatmapDay[] = rawDaily.map((row) => ({
+            date: row._id,
+            count: row.count,
+      }));
+
+      const totalBattles = days.reduce((acc, item) => acc + item.count, 0);
+      const activeDaysCount = days.filter((item) => item.count > 0).length;
+      const todayStr = formatDateInTimezone(now, "Asia/Kolkata");
+      const { currentStreakDays, longestStreakDays } = computeStreaks(days, todayStr);
+
+      return {
+            days,
+            totalBattles,
+            activeDaysCount,
+            currentStreakDays,
+            longestStreakDays,
+      };
 }
 
 function buildScoreExpr(slotPrefix: "solution_1" | "solution_2") {
@@ -215,6 +347,8 @@ async function computeCodingEloFromRuns(
 async function runAnalyticsPipeline(
       matchFilter: Record<string, unknown>,
       eloScopeFilter: Record<string, unknown>,
+      scope: "user" | "global",
+      userObjectId: mongoose.Types.ObjectId | null,
       targetModel: string | null = null
 ): Promise<AggregatedAnalyticsResult> {
       const winnerSlotExpr = buildWinnerSlotExpr();
@@ -1099,7 +1233,13 @@ async function runAnalyticsPipeline(
             },
       ]);
 
-      const codingEloSection = await computeCodingEloFromRuns(eloScopeFilter, targetModel);
+      const [codingEloSection, activityHeatmap] = await Promise.all([
+            computeCodingEloFromRuns(eloScopeFilter, targetModel),
+            scope === "user" && userObjectId
+                  ? computeUserActivityHeatmap(userObjectId, 365)
+                  : Promise.resolve(null),
+      ]);
+
       const eloByModel = new Map<string, number>();
       for (const entry of codingEloSection.leaderboard) {
             eloByModel.set(entry.model.toLowerCase(), entry.elo);
@@ -1120,6 +1260,7 @@ async function runAnalyticsPipeline(
       const codingDoc = facetOutput?.codingStats?.[0];
 
       return {
+            scope,
             totalRunsAnalyzed,
             modelMatrix,
             positionBias: {
@@ -1149,12 +1290,14 @@ async function runAnalyticsPipeline(
                   leakDetectedRuns: codingDoc?.leakDetectedRuns ?? 0,
             },
             codingElo: codingEloSection,
+            activityHeatmap,
       };
 }
 
 export async function listBattleRuns(req: Request, res: Response): Promise<void> {
       try {
             const {
+                  scope = "global",
                   mode,
                   isBenchmark,
                   model_1,
@@ -1164,7 +1307,21 @@ export async function listBattleRuns(req: Request, res: Response): Promise<void>
                   page = "1",
             } = req.query;
 
+            const normalizedScope = scope === "user" ? "user" : "global";
             const filter: Record<string, unknown> = {};
+
+            if (normalizedScope === "user") {
+                  const userObjectId = toUserObjectId(req.user?.id);
+                  if (!userObjectId) {
+                        res.status(401).json({
+                              success: false,
+                              message: "Authentication required for user scope",
+                        });
+                        return;
+                  }
+                  filter.userId = userObjectId;
+            }
+
             if (typeof mode === "string" && mode) filter.mode = mode;
             if (typeof isBenchmark === "string" && isBenchmark !== "") {
                   filter["runMetadata.isBenchmark"] = isBenchmark === "true";
@@ -1194,6 +1351,7 @@ export async function listBattleRuns(req: Request, res: Response): Promise<void>
 
             res.json({
                   success: true,
+                  scope: normalizedScope,
                   page: parsedPage,
                   limit: parsedLimit,
                   total,
@@ -1207,10 +1365,26 @@ export async function listBattleRuns(req: Request, res: Response): Promise<void>
 
 export async function getRunsAnalytics(req: Request, res: Response): Promise<void> {
       try {
-            const { mode, includeNonBenchmark, model } = req.query;
+            const { scope = "global", mode, includeNonBenchmark, model } = req.query;
+            const normalizedScope = scope === "user" ? "user" : "global";
             const targetModel = typeof model === "string" && model.trim() ? model.trim() : null;
 
+            let userObjectId: mongoose.Types.ObjectId | null = null;
+            if (normalizedScope === "user") {
+                  userObjectId = toUserObjectId(req.user?.id);
+                  if (!userObjectId) {
+                        res.status(401).json({
+                              success: false,
+                              message: "Authentication required for user analytics scope",
+                        });
+                        return;
+                  }
+            }
+
             const eloScopeFilter: Record<string, unknown> = {};
+            if (normalizedScope === "user" && userObjectId) {
+                  eloScopeFilter.userId = userObjectId;
+            }
             if (includeNonBenchmark !== "true") {
                   eloScopeFilter["runMetadata.isBenchmark"] = true;
             }
@@ -1224,10 +1398,17 @@ export async function getRunsAnalytics(req: Request, res: Response): Promise<voi
                   filter.$or = [{ model_1: modelRegex }, { model_2: modelRegex }];
             }
 
-            const analytics = await runAnalyticsPipeline(filter, eloScopeFilter, targetModel);
+            const analytics = await runAnalyticsPipeline(
+                  filter,
+                  eloScopeFilter,
+                  normalizedScope,
+                  userObjectId,
+                  targetModel
+            );
 
             res.json({
                   success: true,
+                  scope: normalizedScope,
                   benchmarkOnly: includeNonBenchmark !== "true",
                   mode: typeof mode === "string" && mode ? mode : "all",
                   data: analytics,

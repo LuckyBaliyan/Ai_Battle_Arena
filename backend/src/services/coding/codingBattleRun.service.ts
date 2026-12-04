@@ -1,7 +1,16 @@
+import mongoose from "mongoose";
 import { BattleRun } from "../../models/db/battleRun.model.js";
 import type { CodingBattleRunPayload } from "../../models/types/coding.types.js";
 
+function toObjectIdOrNull(userId?: string | null): mongoose.Types.ObjectId | null {
+      if (!userId) return null;
+      return mongoose.Types.ObjectId.isValid(userId)
+            ? new mongoose.Types.ObjectId(userId)
+            : null;
+}
+
 export async function createInitialCodingBattleRun(params: {
+      userId?: string | null;
       runId: string;
       prompt: string;
       model_1: string;
@@ -19,10 +28,13 @@ export async function createInitialCodingBattleRun(params: {
       timeLimitMs?: number;
       memoryLimitMb?: number;
 }) {
+      const normalizedUserId = toObjectIdOrNull(params.userId);
+
       return BattleRun.findOneAndUpdate(
             { runId: params.runId },
             {
                   $setOnInsert: {
+                        userId: normalizedUserId,
                         runId: params.runId,
                         prompt: params.prompt,
                         mode: "coding" as const,
@@ -137,7 +149,6 @@ export async function markCodingBattleRunFailed(runId: string, errorMessage: str
             { returnDocument: "after" }
       );
 }
-
 
 export async function deleteCodingBattleRun(runId: string): Promise<void> {
       await BattleRun.deleteOne({ runId, mode: "coding" }).catch(() => { });

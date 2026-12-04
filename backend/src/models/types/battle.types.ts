@@ -1,4 +1,5 @@
 import { Document } from "mongoose";
+import mongoose from "mongoose";
 
 export type BattleMode = "standard" | "reasoning" | "coding";
 export type BattleRunStatus = "streaming" | "completed" | "failed";
@@ -166,6 +167,7 @@ export interface RunsAnalyticsResult {
 }
 
 export interface IBattleRun extends Document {
+      userId?: mongoose.Types.ObjectId | string | null;
       runId?: string;
       status?: BattleRunStatus;
       errorMessage?: string;

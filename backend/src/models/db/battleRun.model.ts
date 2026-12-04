@@ -194,6 +194,12 @@ const CodingProblemSummarySchema = new Schema(
 
 const BattleRunSchema = new Schema<IBattleRun>(
       {
+            userId: {
+                  type: Schema.Types.ObjectId,
+                  ref: "User",
+                  index: true,
+                  default: null,
+            },
             runId: { type: String, index: true },
             status: {
                   type: String,
@@ -235,6 +241,8 @@ const BattleRunSchema = new Schema<IBattleRun>(
 BattleRunSchema.index({ mode: 1, "runMetadata.isBenchmark": 1, createdAt: -1 });
 BattleRunSchema.index({ model_1: 1, model_2: 1, mode: 1 });
 BattleRunSchema.index({ "runMetadata.scenarioId": 1 });
+BattleRunSchema.index({ userId: 1, createdAt: -1 });
+BattleRunSchema.index({ userId: 1, mode: 1, createdAt: -1 });
 
 export const BattleRun: Model<IBattleRun> =
       mongoose.models.BattleRun || mongoose.model<IBattleRun>("BattleRun", BattleRunSchema);
