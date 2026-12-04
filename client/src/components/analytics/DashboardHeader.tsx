@@ -1,0 +1,196 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
+import { LogOut, Moon, Sun, User } from "lucide-react";
+import { CodeArenaLogo } from "@/components/shared/CodeArenaLogo";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { useLogoutMutation } from "@/store/apiSlice";
+import { clearUser } from "@/store/authSlice";
+import { useAppDispatch, useAppSelector } from "@/store/store";
+import { toggleTheme } from "@/store/themeSlice";
+
+const NAV_ITEMS = [
+  { label: "Home", href: "/analytics", active: false },
+  { label: "Dashboard", href: "/analytics", active: true },
+  { label: "Arena", href: "/analytics", active: false },
+  { label: "Labs", href: "/analytics", active: false },
+  { label: "Leaderboard", href: "/analytics", active: false },
+  { label: "LLMs", href: "/analytics", active: false },
+];
+
+// Derives up to two uppercase initials from a user's display name for the avatar badge.
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+// Renders the sticky top header with left logo, right-aligned nav links, theme toggle, and avatar popover.
+export function DashboardHeader() {
+  const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const user = useAppSelector((state) => state.auth.user);
+  const theme = useAppSelector((state) => state.theme.mode);
+  const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  // Closes the profile popover when clicking outside or pressing Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  // Logs out the current user session, closes the popover, and navigates to the Auth Page.
+  async function handleLogout() {
+    setMenuOpen(false);
+    try {
+      await logout().unwrap();
+    } catch {
+      // Clear local session state even if network logout fails.
+    } finally {
+      dispatch(clearUser());
+      navigate("/auth");
+    }
+  }
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between px-4 sm:px-6">
+        <Link to="/analytics" aria-label="AI Battle Arena Home">
+          <CodeArenaLogo />
+        </Link>
+
+        <div className="flex items-center gap-2 sm:gap-3">
+          <nav
+            aria-label="Primary navigation"
+            className="hidden items-center gap-1 md:flex"
+          >
+            {NAV_ITEMS.map((item) => (
+              <Link
+                key={item.label}
+                to={item.href}
+                aria-current={item.active ? "page" : undefined}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  item.active
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => dispatch(toggleTheme())}
+            aria-label={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+            title={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+            className="rounded-full"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </Button>
+
+          {user ? (
+            <div ref={menuContainerRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                aria-label="Open account menu"
+                className="cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <Avatar className="transition-transform hover:scale-105">
+                  <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+                </Avatar>
+              </button>
+
+              <AnimatePresence>
+                {menuOpen && (
+                  <motion.div
+                    role="menu"
+                    aria-label="Account details"
+                    initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={{ duration: 0.18, ease: "easeOut" }}
+                    className="absolute right-0 mt-2 w-60 origin-top-right rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-lg"
+                  >
+                    <div className="px-1 py-1">
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {user.name}
+                      </p>
+                      <p className="font-mono-nums mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {user.email}
+                      </p>
+                    </div>
+
+                    <Separator className="my-2.5" />
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      disabled={isLoggingOut}
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>{isLoggingOut ? "Signing out..." : "Logout"}</span>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => navigate("/auth")}
+              className="rounded-full"
+            >
+              <User className="h-3.5 w-3.5" />
+              <span>Sign In</span>
+            </Button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

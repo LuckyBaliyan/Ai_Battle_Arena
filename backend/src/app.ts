@@ -1,4 +1,5 @@
 import express from "express";
+import cookieParser from "cookie-parser";
 import graphAIInvoke from "./services/graphs/standardGraph.ai.service.js";
 import reasoningGraphAIInvoke from "./services/graphs/reasoningGraph.ai.service.js";
 import cors from "cors";
@@ -21,6 +22,7 @@ import authRouter from "./modules/auth/routes/auth.routes.js";
 
 const app = express();
 app.use(express.json());
+app.use(cookieParser());
 
 app.use(cors({
       origin: "http://localhost:5173",
