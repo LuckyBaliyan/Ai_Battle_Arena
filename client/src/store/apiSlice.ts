@@ -2,6 +2,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import type {
   AnalyticsApiResponse,
   AuthResponse,
+  LlmCatalogApiResponse,
   RunsListApiResponse,
 } from "@/types/analytics.types";
 
@@ -79,6 +80,10 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ["Auth", "Analytics", "Runs"],
     }),
+    // Fetches the registered LLM catalog with canonical display names and IDs.
+    getLlms: builder.query<LlmCatalogApiResponse, void>({
+      query: () => "/llms",
+    }),
     // Fetches aggregated analytics metrics for either user or global scope.
     getRunsAnalytics: builder.query<AnalyticsApiResponse, AnalyticsQueryArgs>({
       query: ({ scope, includeNonBenchmark }) =>
@@ -107,6 +112,7 @@ export const {
   useLoginMutation,
   useRegisterMutation,
   useLogoutMutation,
+  useGetLlmsQuery,
   useGetRunsAnalyticsQuery,
   useGetRecentRunsQuery,
 } = apiSlice;

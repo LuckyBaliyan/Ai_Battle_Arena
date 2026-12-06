@@ -12,6 +12,25 @@ export interface AuthResponse {
   token?: string;
 }
 
+export interface LlmCatalogItem {
+  id: string;
+  name: string;
+  provider: string;
+  capabilities?: {
+    streaming?: boolean;
+    toolCalling?: boolean;
+    structuredOutput?: boolean;
+    vision?: boolean;
+    reasoning?: boolean;
+  };
+}
+
+export interface LlmCatalogApiResponse {
+  success: boolean;
+  count: number;
+  models: LlmCatalogItem[];
+}
+
 export interface ModelMatrixItem {
   matches: number;
   wins: number;

@@ -44,10 +44,14 @@ function getMetricValue(model: ModelMatrixItem, metric: TrendMetric): number {
 // Formats the right-aligned monospace summary label for a model under the selected metric.
 function formatMetricSummary(model: ModelMatrixItem, metric: TrendMetric): string {
   switch (metric) {
-    case "elo":
+    case "elo": {
+      const matchCount =
+        model.codingMatches > 0 ? model.codingMatches : model.matches;
+      const matchLabel = matchCount === 1 ? "match" : "matches";
       return model.codingElo !== null
-        ? `${formatNumber(model.codingElo)} Elo`
+        ? `${formatNumber(model.codingElo)} Elo (${formatNumber(matchCount)} ${matchLabel})`
         : `${formatPercent(model.winRate, false, 1)} Win`;
+    }
     case "passRate":
       return formatPercent(model.avgPassRate, true, 1);
     case "latency":

@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import gsap from "gsap";
 import { AlertCircle, Globe, Lock, RefreshCw, User } from "lucide-react";
+import {
+  mergeCodingEloLeaderboard,
+  mergeModelMatrix,
+  resolveModelName,
+} from "@/lib/modelResolver";
 import { ActivityHeatmapCard } from "@/components/analytics/ActivityHeatmapCard";
 import { CapabilityRadarChart } from "@/components/analytics/CapabilityRadarChart";
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
@@ -14,6 +19,7 @@ import { VerbosityStabilityCard } from "@/components/analytics/VerbosityStabilit
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
+  useGetLlmsQuery,
   useGetRecentRunsQuery,
   useGetRunsAnalyticsQuery,
 } from "@/store/apiSlice";
@@ -86,8 +92,34 @@ export function AnalyticsDashboardPage() {
     { skip: shouldSkipUserQuery }
   );
 
-  const analytics = analyticsRes?.data;
-  const recentRuns = runsRes?.data;
+  const { data: llmsRes } = useGetLlmsQuery();
+  const catalog = llmsRes?.models;
+
+  const analytics = useMemo(() => {
+    const raw = analyticsRes?.data;
+    if (!raw) return undefined;
+    return {
+      ...raw,
+      modelMatrix: mergeModelMatrix(raw.modelMatrix, catalog),
+      codingElo: {
+        ...raw.codingElo,
+        leaderboard: mergeCodingEloLeaderboard(
+          raw.codingElo?.leaderboard,
+          catalog
+        ),
+      },
+    };
+  }, [analyticsRes?.data, catalog]);
+
+  const recentRuns = useMemo(() => {
+    const rawRuns = runsRes?.data;
+    if (!rawRuns) return undefined;
+    return rawRuns.map((run) => ({
+      ...run,
+      model_1: resolveModelName(run.model_1, catalog),
+      model_2: resolveModelName(run.model_2, catalog),
+    }));
+  }, [runsRes?.data, catalog]);
 
   // Runs a subtle GSAP staggered entrance reveal for dashboard cards when data loads.
   useEffect(() => {
