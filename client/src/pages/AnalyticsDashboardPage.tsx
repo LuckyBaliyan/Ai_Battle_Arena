@@ -167,7 +167,7 @@ export function AnalyticsDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
               <Switch
                 checked={benchmarkOnly}
                 onCheckedChange={setBenchmarkOnly}

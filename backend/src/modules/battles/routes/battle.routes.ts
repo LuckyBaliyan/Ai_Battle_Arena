@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { invokeBattle } from "../controllers/battle.controller.js";
+import { optionalAuth } from "../../../middlewares/auth/requireAuth.middleware.js";
 
 const router = Router();
 
@@ -11,6 +12,6 @@ const router = Router();
  *   
  * }
 */
-router.post("/invoke", invokeBattle);
+router.post("/invoke", optionalAuth, invokeBattle);
 
 export default router;

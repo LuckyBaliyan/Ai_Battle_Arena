@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
+import mongoose from "mongoose";
 import { BattleRun } from "../models/db/battleRun.model.js";
 import { type BattleMode, type IBattleRun } from "../models/types/battle.types.js";
 
 export interface SaveBattleRunInput {
+      userId?: string | null;
       prompt: string;
       mode: BattleMode;
       model_1: string;
@@ -16,6 +18,14 @@ export interface SaveBattleRunInput {
             positionSwapped?: boolean;
       };
       graphOutput: Record<string, any>;
+}
+
+// Converts a raw user ID string to a MongoDB ObjectId or null when absent/invalid.
+function toObjectIdOrNull(userId?: string | null): mongoose.Types.ObjectId | null {
+      if (!userId) return null;
+      return mongoose.Types.ObjectId.isValid(userId)
+            ? new mongoose.Types.ObjectId(userId)
+            : null;
 }
 
 function toFiniteNumber(value: unknown, fallback = 0): number {
@@ -98,7 +108,7 @@ async function resolveSwapAndScenario(params: {
 export async function saveBattleRunTelemetry(
       input: SaveBattleRunInput
 ): Promise<IBattleRun | null> {
-      const { prompt, mode, model_1, model_2, judgeModel, runMetadata, graphOutput } = input;
+      const { userId, prompt, mode, model_1, model_2, judgeModel, runMetadata, graphOutput } = input;
       const data = graphOutput?.data ?? graphOutput;
 
       if (!data || data?.success === false) {
@@ -180,6 +190,7 @@ export async function saveBattleRunTelemetry(
       );
 
       const docPayload: Record<string, unknown> = {
+            userId: toObjectIdOrNull(userId),
             prompt,
             mode: resolvedMode,
             model_1: resolvedModel1,

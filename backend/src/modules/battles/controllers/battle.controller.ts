@@ -90,6 +90,7 @@ export async function invokeBattle(req: Request, res: Response): Promise<void> {
             let runId: string | null = null;
             try {
                   const savedRun = await saveBattleRunTelemetry({
+                        userId: req.user?.id ?? null,
                         prompt: input,
                         mode,
                         model_1: model1,

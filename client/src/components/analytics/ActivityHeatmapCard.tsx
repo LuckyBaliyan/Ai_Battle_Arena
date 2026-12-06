@@ -17,21 +17,77 @@ interface ActivityHeatmapCardProps {
   scope: "user" | "global";
 }
 
-// Maps a daily battle count to a theme-aware intensity background class.
-function getIntensityClass(count: number): string {
-  if (count <= 0) return "bg-muted border border-border/60";
+interface HeatmapCell {
+  date: string;
+  count: number;
+  isFuture: boolean;
+}
+
+const TOTAL_WEEKS = 52;
+const DAYS_PER_WEEK = 7;
+const TOTAL_CELLS = TOTAL_WEEKS * DAYS_PER_WEEK;
+
+// Shifts a YYYY-MM-DD date string by a given number of days in UTC.
+function shiftDateStr(dateStr: string, deltaDays: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+// Maps a daily battle count and future flag to a theme-aware cell style for light and dark modes.
+function getCellClass(count: number, isFuture: boolean): string {
+  if (isFuture) {
+    return "border border-border bg-black/[0.03] dark:bg-white/[0.04]";
+  }
+  if (count <= 0) {
+    return "border border-black/10 bg-black/[0.06] dark:border-white/10 dark:bg-white/[0.08]";
+  }
   if (count === 1) return "bg-primary/25";
   if (count === 2) return "bg-primary/50";
   if (count <= 4) return "bg-primary/75";
   return "bg-primary";
 }
 
-// Organizes flat daily records into 7-row week columns for a 52-week contribution grid.
-function buildHeatmapColumns(days: ActivityHeatmapData["days"]) {
-  const recent = days.slice(-364);
-  const columns: Array<Array<{ date: string; count: number }>> = [];
-  for (let i = 0; i < recent.length; i += 7) {
-    columns.push(recent.slice(i, i + 7));
+// Builds a full 52-week (364-day) grid with empty dots for future days so no blank card space remains.
+function buildHeatmapColumns(days: ActivityHeatmapData["days"]): HeatmapCell[][] {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const countMap = new Map<string, number>();
+
+  for (const item of days) {
+    if (item.date) {
+      countMap.set(item.date, (countMap.get(item.date) ?? 0) + item.count);
+    }
+  }
+
+  const sortedDates = Array.from(countMap.keys()).sort();
+  const earliest = sortedDates[0];
+  const latest = sortedDates[sortedDates.length - 1];
+
+  let startDate = todayStr;
+  if (earliest && latest) {
+    const diffDays = Math.round(
+      (new Date(`${latest}T00:00:00Z`).getTime() -
+        new Date(`${earliest}T00:00:00Z`).getTime()) /
+      86400000
+    );
+    startDate =
+      diffDays >= TOTAL_CELLS ? shiftDateStr(latest, -(TOTAL_CELLS - 1)) : earliest;
+  }
+
+  const cells: HeatmapCell[] = [];
+  for (let i = 0; i < TOTAL_CELLS; i++) {
+    const date = shiftDateStr(startDate, i);
+    const isFuture = date > todayStr;
+    cells.push({
+      date,
+      count: isFuture ? 0 : countMap.get(date) ?? 0,
+      isFuture,
+    });
+  }
+
+  const columns: HeatmapCell[][] = [];
+  for (let w = 0; w < TOTAL_WEEKS; w++) {
+    columns.push(cells.slice(w * DAYS_PER_WEEK, (w + 1) * DAYS_PER_WEEK));
   }
   return columns;
 }
@@ -42,14 +98,10 @@ export function ActivityHeatmapCard({
   isLoading,
   scope,
 }: ActivityHeatmapCardProps) {
-  const [hoveredDay, setHoveredDay] = useState<{
-    date: string;
-    count: number;
-  } | null>(null);
+  const [hoveredDay, setHoveredDay] = useState<HeatmapCell | null>(null);
 
   const columns = useMemo(() => {
-    if (!data?.activityHeatmap?.days) return [];
-    return buildHeatmapColumns(data.activityHeatmap.days);
+    return buildHeatmapColumns(data?.activityHeatmap?.days ?? []);
   }, [data?.activityHeatmap?.days]);
 
   if (isLoading || !data) {
@@ -157,55 +209,55 @@ export function ActivityHeatmapCard({
       </CardHeader>
 
       <CardContent>
-        {columns.length === 0 ? (
-          <div className="flex h-28 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-            No daily battle activity recorded yet.
-          </div>
-        ) : (
-          <>
-            <div className="overflow-x-auto pb-2">
-              <div className="inline-flex gap-1">
-                {columns.map((week, wIdx) => (
-                  <div key={wIdx} className="flex flex-col gap-1">
-                    {week.map((day) => (
-                      <button
-                        key={day.date}
-                        type="button"
-                        onMouseEnter={() => setHoveredDay(day)}
-                        onFocus={() => setHoveredDay(day)}
-                        onMouseLeave={() => setHoveredDay(null)}
-                        aria-label={`${day.date}: ${day.count} battles`}
-                        className={`h-3 w-3 cursor-pointer rounded-[3px] transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${getIntensityClass(
-                          day.count
-                        )}`}
-                      />
-                    ))}
-                  </div>
+        <div className="overflow-x-auto pb-2">
+          <div className="grid min-w-[680px] grid-flow-col auto-cols-fr gap-1">
+            {columns.map((week, wIdx) => (
+              <div key={wIdx} className="flex flex-col gap-1">
+                {week.map((day) => (
+                  <button
+                    key={day.date}
+                    type="button"
+                    onMouseEnter={() => setHoveredDay(day)}
+                    onFocus={() => setHoveredDay(day)}
+                    onMouseLeave={() => setHoveredDay(null)}
+                    aria-label={
+                      day.isFuture
+                        ? `${day.date}: Upcoming`
+                        : `${day.date}: ${day.count} battles`
+                    }
+                    className={`aspect-square w-full cursor-pointer rounded-[3px] transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${getCellClass(
+                      day.count,
+                      day.isFuture
+                    )}`}
+                  />
                 ))}
               </div>
-            </div>
+            ))}
+          </div>
+        </div>
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-              <span className="font-mono-nums min-h-[16px]">
-                {hoveredDay
-                  ? `${hoveredDay.date}: ${hoveredDay.count} ${
-                      hoveredDay.count === 1 ? "battle" : "battles"
-                    }`
-                  : "Hover a cell to inspect daily battle count"}
-              </span>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <span className="font-mono-nums min-h-[16px]">
+            {hoveredDay
+              ? hoveredDay.isFuture
+                ? `${hoveredDay.date}: Upcoming`
+                : `${hoveredDay.date}: ${hoveredDay.count} ${hoveredDay.count === 1 ? "battle" : "battles"
+                }`
+              : "Hover a cell to inspect daily battle count"}
+          </span>
 
-              <div className="flex items-center gap-1.5">
-                <span>Less</span>
-                <span className="h-2.5 w-2.5 rounded-[2px] border border-border/60 bg-muted" />
-                <span className="h-2.5 w-2.5 rounded-[2px] bg-primary/25" />
-                <span className="h-2.5 w-2.5 rounded-[2px] bg-primary/50" />
-                <span className="h-2.5 w-2.5 rounded-[2px] bg-primary/75" />
-                <span className="h-2.5 w-2.5 rounded-[2px] bg-primary" />
-                <span>More</span>
-              </div>
-            </div>
-          </>
-        )}
+          <div className="flex items-center gap-1.5">
+            <span>Future</span>
+            <span className="h-2.5 w-2.5 rounded-[2px] border border-dashed border-black/15 bg-black/[0.03] dark:border-white/15 dark:bg-white/[0.04]" />
+            <span className="ml-1.5">Less</span>
+            <span className="h-2.5 w-2.5 rounded-[2px] border border-black/10 bg-black/[0.06] dark:border-white/10 dark:bg-white/[0.08]" />
+            <span className="h-2.5 w-2.5 rounded-[2px] bg-primary/25" />
+            <span className="h-2.5 w-2.5 rounded-[2px] bg-primary/50" />
+            <span className="h-2.5 w-2.5 rounded-[2px] bg-primary/75" />
+            <span className="h-2.5 w-2.5 rounded-[2px] bg-primary" />
+            <span>More</span>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
