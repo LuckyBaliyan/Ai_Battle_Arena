@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useLenis } from "@/hooks/useLenis";
 import { AnalyticsDashboardPage } from "@/pages/AnalyticsDashboardPage";
 import { AuthPage } from "@/pages/AuthPage";
+import { LeaderboardPage } from "@/pages/LeaderboardPage";
 import { useGetMeQuery } from "@/store/apiSlice";
 import { clearUser, setUser } from "@/store/authSlice";
 import { useAppDispatch, useAppSelector } from "@/store/store";
@@ -61,6 +62,20 @@ export function App() {
               </div>
             ) : user ? (
               <AnalyticsDashboardPage />
+            ) : (
+              <Navigate to="/auth" replace />
+            )
+          }
+        />
+        <Route
+          path="/leaderboard"
+          element={
+            !authChecked ? (
+              <div className="flex min-h-screen items-center justify-center bg-background text-xs text-muted-foreground">
+                Loading session...
+              </div>
+            ) : user ? (
+              <LeaderboardPage />
             ) : (
               <Navigate to="/auth" replace />
             )

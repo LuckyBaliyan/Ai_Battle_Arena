@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { LogOut, Moon, Sun, User } from "lucide-react";
 import { CodeArenaLogo } from "@/components/shared/CodeArenaLogo";
@@ -12,12 +12,12 @@ import { useAppDispatch, useAppSelector } from "@/store/store";
 import { toggleTheme } from "@/store/themeSlice";
 
 const NAV_ITEMS = [
-  { label: "Home", href: "/analytics", active: false },
-  { label: "Dashboard", href: "/analytics", active: true },
-  { label: "Arena", href: "/analytics", active: false },
-  { label: "Labs", href: "/analytics", active: false },
-  { label: "Leaderboard", href: "/analytics", active: false },
-  { label: "LLMs", href: "/analytics", active: false },
+  { label: "Home", href: "/analytics" },
+  { label: "Dashboard", href: "/analytics" },
+  { label: "Arena", href: "/analytics" },
+  { label: "Labs", href: "/analytics" },
+  { label: "Leaderboard", href: "/leaderboard" },
+  { label: "LLMs", href: "/analytics" },
 ];
 
 // Derives up to two uppercase initials from a user's display name for the avatar badge.
@@ -31,6 +31,7 @@ function getInitials(name: string): string {
 // Renders the sticky top header with left logo, right-aligned nav links, theme toggle, and avatar popover.
 export function DashboardHeader() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
   const theme = useAppSelector((state) => state.theme.mode);
@@ -91,20 +92,25 @@ export function DashboardHeader() {
             aria-label="Primary navigation"
             className="hidden items-center gap-1 md:flex"
           >
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.label}
-                to={item.href}
-                aria-current={item.active ? "page" : undefined}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                  item.active
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const isActive =
+                (item.label === "Leaderboard" && pathname === "/leaderboard") ||
+                (item.label === "Dashboard" && pathname === "/analytics");
+              return (
+                <Link
+                  key={item.label}
+                  to={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    isActive
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           <Button
