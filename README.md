@@ -68,6 +68,112 @@ AI Battle Arena pairs an Express + LangGraph + MongoDB backend (`backend/`) with
 
 ---
 
+## 🤖 Agentic Workflow, Battle Execution & LangGraph Architecture
+
+All battle modes run on **LangGraph `StateGraph`** pipelines with **Server-Sent Events (SSE)** streaming, client-abort handling, and MongoDB telemetry persistence.
+
+### 1. End-to-End Battle Execution Lifecycle
+
+```text
+  Client / Trigger
+         │
+         ├──► POST /api/battle/invoke (optionalAuth) ──► Standard or Reasoning Graph
+         │         │
+         │         ├── SSE stream: solver & judge node events (AbortController)
+         │         └── On completion: saveBattleRunTelemetry() -> MongoDB (BattleRun + userId)
+         │
+         └──► POST /api/coding/stream (requireAuth) ───► Coding Graph
+                   │
+                   ├── createInitialCodingBattleRun() -> status: "streaming" + userId
+                   ├── SSE stream: battle_started, solver/sandbox/judge events + 15s :ping
+                   ├── On completion: finalizeCodingBattleRun() -> status: "completed"
+                   └── afterCodingBattleCompleted() -> CodingElo rating sync
+```
+
+### 2. LangGraph Topologies Across All Three Modes
+
+#### A. Standard Mode (`backend/src/services/graphs/standardGraph.ai.service.ts`)
+Parallel dual-model generation with optional Tavily web-search tool calling (`search.tool.ts`), followed by a comparative AI judge.
+
+```text
+                    ┌─────────┐
+                    │  START  │
+                    └────┬────┘
+                         │
+            ┌────────────┴────────────┐
+            ▼                         ▼
+     ┌─────────────┐           ┌─────────────┐
+     │   solver1   │           │   solver2   │   (Parallel + Tool Calling)
+     └──────┬──────┘           └──────┬──────┘
+            └────────────┬────────────┘
+                         ▼
+                  ┌─────────────┐
+                  │    judge    │                (Scores 0-10, Reasoning, Winner)
+                  └──────┬──────┘
+                         ▼
+                    ┌─────────┐
+                    │   END   │
+                    └─────────┘
+```
+
+#### B. Reasoning Mode (`backend/src/services/graphs/reasoningGraph.ai.service.ts`)
+Enforces a structured 5-stage reasoning artifact (`understanding` → `approach` → `reasoning` → `verification` → `final_answer`) on both solvers before multi-dimensional evaluation.
+
+```text
+                    ┌─────────┐
+                    │  START  │
+                    └────┬────┘
+                         │
+            ┌────────────┴────────────┐
+            ▼                         ▼
+     ┌─────────────┐           ┌─────────────┐
+     │   solver1   │           │   solver2   │   (5-Stage Structured Artifact)
+     └──────┬──────┘           └──────┬──────┘
+            └────────────┬────────────┘
+                         ▼
+                  ┌─────────────┐
+                  │  evaluate   │                (Correctness, Reasoning, Verification,
+                  └──────┬──────┘                 Completeness, Overall 0-10, Winner)
+                         ▼
+                    ┌─────────┐
+                    │   END   │
+                    └─────────┘
+```
+
+#### C. Coding Mode (`backend/src/services/graphs/codingGraph.ai.service.ts`)
+Combines problem preparation, parallel code generation, sandboxed test-case & edge-case execution, anti-leak/suspicious-pass auditing, and evidence-grounded judging.
+
+```text
+                    ┌──────────────────┐
+                    │      START       │
+                    └────────┬─────────┘
+                             ▼
+                    ┌──────────────────┐
+                    │  prepareProblem  │   (problemLoader: tests, edge cases, limits)
+                    └────────┬─────────┘
+                             │
+                ┌────────────┴────────────┐
+                ▼                         ▼
+         ┌─────────────┐           ┌─────────────┐
+         │   solver1   │           │   solver2   │   (Parallel Code Generation)
+         └──────┬──────┘           └──────┬──────┘
+                └────────────┬────────────┘
+                             ▼
+                  ┌─────────────────────┐
+                  │   sandboxAndAudit   │  (sandBoxRunner + testAndAudit: passRate,
+                  └──────────┬──────────┘   edgeCasePassRate, runtime, leak/suspicious flags)
+                             ▼
+                    ┌─────────────────┐
+                    │      judge      │    (Evidence-grounded 0-10 Judge Score & Winner)
+                    └────────┬────────┘
+                             ▼
+                    ┌─────────────────┐
+                    │       END       │  ──► finalizeCodingBattleRun + CodingElo Sync
+                    └─────────────────┘
+```
+
+---
+
 ## 📁 Repository Structure
 
 ```text
