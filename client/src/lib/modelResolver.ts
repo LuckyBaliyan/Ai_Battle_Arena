@@ -19,6 +19,8 @@ const DEFAULT_MODEL_ALIASES: Record<string, string> = {
   "nvidia: nemotron 3.5 super vl": "NVIDIA: Nemotron 3.5 Super VL",
   "openrouter-model-4": "ERNIE-5.5-Flash",
   "ernie-5.5-flash": "ERNIE-5.5-Flash",
+  "openrouter-model-5": "INTELLECT-4",
+  "intellect-4": "INTELLECT-4",
 };
 
 // Builds a case-insensitive lookup table mapping model IDs and names to canonical display names.

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
+import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
 import {
   Card,
   CardContent,
@@ -10,12 +11,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatMs, formatNumber, formatPercent } from "@/lib/utils";
-import type { ModelMatrixItem } from "@/types/analytics.types";
+import type { LlmCatalogItem, ModelMatrixItem } from "@/types/analytics.types";
 
 type TrendMetric = "elo" | "passRate" | "latency" | "judgeScore";
 
 interface ModelTrendsChartProps {
   models: ModelMatrixItem[] | undefined;
+  catalog?: LlmCatalogItem[];
   isLoading: boolean;
 }
 
@@ -98,7 +100,11 @@ function buildSmoothSeriesPath(
 }
 
 // Renders the multi-line Model Evaluation Trends chart with metric tabs and GSAP line draw animation.
-export function ModelTrendsChart({ models, isLoading }: ModelTrendsChartProps) {
+export function ModelTrendsChart({
+  models,
+  catalog,
+  isLoading,
+}: ModelTrendsChartProps) {
   const [metric, setMetric] = useState<TrendMetric>("elo");
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -266,8 +272,14 @@ export function ModelTrendsChart({ models, isLoading }: ModelTrendsChartProps) {
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      className="h-1 w-3 shrink-0 rounded-full"
                       style={{ backgroundColor: series.color }}
+                      aria-hidden="true"
+                    />
+                    <ModelProviderBadge
+                      modelName={series.model.model}
+                      catalog={catalog}
+                      size="sm"
                     />
                     <span className="truncate font-medium text-foreground">
                       {series.model.model}

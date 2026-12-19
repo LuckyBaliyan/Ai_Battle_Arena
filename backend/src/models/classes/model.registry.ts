@@ -108,6 +108,21 @@ class ModelRegistry {
                         },
                   })
             );
+
+            this.register(
+                  new OpenRouterPlugin({
+                        id: "openrouter-model-5",
+                        name: config.OPENROUTER_MODEL_5_NAME,
+                        model: config.OPENROUTER_MODEL_5,
+                        capabilities: {
+                              streaming: false,
+                              toolCalling: true,
+                              structuredOutput: true,
+                              vision: true,
+                              reasoning: false,
+                        },
+                  })
+            );
       }
 
 

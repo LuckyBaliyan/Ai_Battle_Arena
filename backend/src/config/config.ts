@@ -27,6 +27,8 @@ type CONFIG = {
       readonly OPENROUTER_MODEL_3_NAME: string;
       readonly OPENROUTER_MODEL_4: string;
       readonly OPENROUTER_MODEL_4_NAME: string;
+      readonly OPENROUTER_MODEL_5: string;
+      readonly OPENROUTER_MODEL_5_NAME: string;
       readonly GROQ_JUDGE_MODEL: string;
 
       readonly DATABASE_URL: string;
@@ -77,11 +79,13 @@ const config: CONFIG = {
             process.env.OPENROUTER_MODEL_3 || "",
 
       OPENROUTER_MODEL_4: process.env.OPENROUTER_MODEL_4 || "",
+      OPENROUTER_MODEL_5: process.env.OPENROUTER_MODEL_5 || "",
 
       OPENROUTER_MODEL_1_NAME: process.env.OPENROUTER_MODEL_1_NAME || "",
       OPENROUTER_MODEL_2_NAME: process.env.OPENROUTER_MODEL_2_NAME || "",
       OPENROUTER_MODEL_3_NAME: process.env.OPENROUTER_MODEL_3_NAME || "",
       OPENROUTER_MODEL_4_NAME: process.env.OPENROUTER_MODEL_4_NAME || "",
+      OPENROUTER_MODEL_5_NAME: process.env.OPENROUTER_MODEL_5_NAME || "",
 }
 
 export default config;

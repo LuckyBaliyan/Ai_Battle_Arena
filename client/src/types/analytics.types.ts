@@ -144,14 +144,34 @@ export interface BattleRunItem {
   };
   standardEval?: {
     winner?: "solution_1" | "solution_2";
+    solution_1_score?: number;
+    solution_2_score?: number;
   };
   reasoningEval?: {
     judge?: {
       winner?: "solution_1" | "solution_2";
+      solution_1?: { overall_score?: number };
+      solution_2?: { overall_score?: number };
     };
   };
   codingEval?: {
     winner?: "solution_1" | "solution_2";
+    solution_1_score?: number;
+    solution_2_score?: number;
+    solution_1_pass_rate?: number;
+    solution_2_pass_rate?: number;
+    sandbox?: {
+      solution_1?: { avgRuntimeMs?: number };
+      solution_2?: { avgRuntimeMs?: number };
+    };
+  };
+  timings?: {
+    generationTimeMs?: {
+      solution_1?: number;
+      solution_2?: number;
+    };
+    judgeTimeMs?: number;
+    totalTimeMs?: number;
   };
   judge?: {
     winner?: string;

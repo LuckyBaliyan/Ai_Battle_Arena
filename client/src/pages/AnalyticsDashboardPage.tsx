@@ -11,6 +11,7 @@ import { ActivityHeatmapCard } from "@/components/analytics/ActivityHeatmapCard"
 import { CapabilityRadarChart } from "@/components/analytics/CapabilityRadarChart";
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
 import { EvaluationMixDonut } from "@/components/analytics/EvaluationMixDonut";
+import { GlobalModeBreakdownCard } from "@/components/analytics/GlobalModeBreakdownCard";
 import { KpiStrip } from "@/components/analytics/KpiStrip";
 import { ModelTrendsChart } from "@/components/analytics/ModelTrendsChart";
 import { PassEdgeBarChart } from "@/components/analytics/PassEdgeBarChart";
@@ -90,6 +91,15 @@ export function AnalyticsDashboardPage() {
       benchmarkOnly,
     },
     { skip: shouldSkipUserQuery }
+  );
+
+  const { data: globalRunsRes } = useGetRecentRunsQuery(
+    {
+      scope: "global",
+      limit: 200,
+      benchmarkOnly,
+    },
+    { skip: scope !== "global" }
   );
 
   const { data: llmsRes } = useGetLlmsQuery();
@@ -282,24 +292,34 @@ export function AnalyticsDashboardPage() {
           scope={scope}
         />
 
-        {/* 2. Activity Heatmap / Global Arena Activity */}
-        <ActivityHeatmapCard
-          data={analytics}
-          isLoading={isAnalyticsLoading}
-          scope={scope}
-        />
+        {/* 2. User Activity Heatmap / Global Mode & Outcome Breakdown */}
+        {scope === "global" ? (
+          <GlobalModeBreakdownCard
+            analytics={analytics}
+            runs={globalRunsRes?.data}
+            isLoading={isAnalyticsLoading}
+          />
+        ) : (
+          <ActivityHeatmapCard
+            data={analytics}
+            isLoading={isAnalyticsLoading}
+            scope={scope}
+          />
+        )}
 
         {/* 3. 2-Column Chart Row */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <ModelTrendsChart
               models={analytics?.modelMatrix}
+              catalog={catalog}
               isLoading={isAnalyticsLoading}
             />
           </div>
           <div className="lg:col-span-5">
             <CapabilityRadarChart
               models={analytics?.modelMatrix}
+              catalog={catalog}
               isLoading={isAnalyticsLoading}
             />
           </div>
@@ -337,6 +357,7 @@ export function AnalyticsDashboardPage() {
         <TopModelsAndBattles
           models={analytics?.modelMatrix}
           runs={recentRuns}
+          catalog={catalog}
           isAnalyticsLoading={isAnalyticsLoading}
           isRunsLoading={isRunsLoading}
         />

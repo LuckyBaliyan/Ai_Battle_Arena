@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import gsap from "gsap";
 import {
   AlertCircle,
@@ -417,21 +417,6 @@ export function AuthPage() {
                 )}
               </p>
             </div>
-          </div>
-
-          {/* Compact Guest Analytics Notice */}
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#e7e4e4] bg-[#fafafa] px-4 py-3 text-xs text-[#5a6075]">
-            <Globe className="mt-0.5 h-4 w-4 shrink-0 text-[#0e142b]" />
-            <p className="leading-relaxed">
-              <Link
-                to="/analytics?scope=global"
-                className="font-semibold text-[#0e142b] underline decoration-[#cccccc] underline-offset-2 hover:text-[#2e67ff]"
-              >
-                Browse Global Analytics
-              </Link>{" "}
-              without an account. Global scope is public. User scope (personal
-              battles and daily activity heatmap) requires signing in.
-            </p>
           </div>
         </div>
       </section>

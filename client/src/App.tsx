@@ -52,7 +52,20 @@ export function App() {
             )
           }
         />
-        <Route path="/analytics" element={<AnalyticsDashboardPage />} />
+        <Route
+          path="/analytics"
+          element={
+            !authChecked ? (
+              <div className="flex min-h-screen items-center justify-center bg-background text-xs text-muted-foreground">
+                Loading session...
+              </div>
+            ) : user ? (
+              <AnalyticsDashboardPage />
+            ) : (
+              <Navigate to="/auth" replace />
+            )
+          }
+        />
         <Route
           path="/"
           element={
@@ -65,7 +78,10 @@ export function App() {
             )
           }
         />
-        <Route path="*" element={<Navigate to="/analytics" replace />} />
+        <Route
+          path="*"
+          element={<Navigate to={user ? "/analytics" : "/auth"} replace />}
+        />
       </Routes>
     </TooltipProvider>
   );

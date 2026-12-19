@@ -1,3 +1,4 @@
+import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -16,11 +17,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatNumber, formatPercent, formatRelativeTime } from "@/lib/utils";
-import type { BattleRunItem, ModelMatrixItem } from "@/types/analytics.types";
+import type {
+  BattleRunItem,
+  LlmCatalogItem,
+  ModelMatrixItem,
+} from "@/types/analytics.types";
 
 interface TopModelsAndBattlesProps {
   models: ModelMatrixItem[] | undefined;
   runs: BattleRunItem[] | undefined;
+  catalog?: LlmCatalogItem[];
   isAnalyticsLoading: boolean;
   isRunsLoading: boolean;
 }
@@ -55,6 +61,7 @@ function getRunWinner(run: BattleRunItem): string {
 export function TopModelsAndBattles({
   models,
   runs,
+  catalog,
   isAnalyticsLoading,
   isRunsLoading,
 }: TopModelsAndBattlesProps) {
@@ -94,9 +101,16 @@ export function TopModelsAndBattles({
                     #{idx + 1}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-foreground">
-                      {item.model}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <ModelProviderBadge
+                        modelName={item.model}
+                        catalog={catalog}
+                        size="md"
+                      />
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {item.model}
+                      </p>
+                    </div>
                     <p className="font-mono-nums mt-0.5 text-[11px] text-muted-foreground">
                       Win {formatPercent(item.winRate, false, 1)} · Pass{" "}
                       {formatPercent(item.avgPassRate, true, 1)}
@@ -164,8 +178,22 @@ export function TopModelsAndBattles({
                         {formatRelativeTime(run.createdAt)}
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono-nums max-w-[170px] truncate text-[11px] text-muted-foreground">
-                      {run.model_1} vs {run.model_2}
+                    <TableCell className="font-mono-nums max-w-[200px] text-[11px] text-muted-foreground">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <ModelProviderBadge
+                          modelName={run.model_1}
+                          catalog={catalog}
+                          size="sm"
+                        />
+                        <span className="truncate">{run.model_1}</span>
+                        <span className="text-muted-foreground/70">vs</span>
+                        <ModelProviderBadge
+                          modelName={run.model_2}
+                          catalog={catalog}
+                          size="sm"
+                        />
+                        <span className="truncate">{run.model_2}</span>
+                      </div>
                     </TableCell>
                     <TableCell className="font-mono-nums max-w-[120px] truncate text-[11px] font-semibold text-foreground">
                       {getRunWinner(run)}

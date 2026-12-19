@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
+import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
 import {
   Card,
   CardContent,
@@ -9,10 +10,11 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMs, formatNumber, formatPercent } from "@/lib/utils";
-import type { ModelMatrixItem } from "@/types/analytics.types";
+import type { LlmCatalogItem, ModelMatrixItem } from "@/types/analytics.types";
 
 interface CapabilityRadarChartProps {
   models: ModelMatrixItem[] | undefined;
+  catalog?: LlmCatalogItem[];
   isLoading: boolean;
 }
 
@@ -51,6 +53,7 @@ function polarToCartesian(
 // Renders the 5-axis Capability Footprint radar chart for the top 4 models with hover inspection.
 export function CapabilityRadarChart({
   models,
+  catalog,
   isLoading,
 }: CapabilityRadarChartProps) {
   const [hoveredModel, setHoveredModel] = useState<string | null>(null);
@@ -310,8 +313,14 @@ export function CapabilityRadarChart({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      className="h-1 w-3 shrink-0 rounded-full"
                       style={{ backgroundColor: item.color }}
+                      aria-hidden="true"
+                    />
+                    <ModelProviderBadge
+                      modelName={item.model.model}
+                      catalog={catalog}
+                      size="sm"
                     />
                     <span className="truncate font-medium text-foreground">
                       {item.model.model}
