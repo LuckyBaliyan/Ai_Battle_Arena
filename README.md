@@ -2,6 +2,8 @@
 
 > **A full-stack multi-model evaluation platform for running head-to-head LLM coding, reasoning, and standard battles with sandboxed verification, Elo ratings, and research analytics.**
 
+![AI Battle Arena Preview](./client/public/ss/1.png)
+
 AI Battle Arena pairs an Express + LangGraph + MongoDB backend (`backend/`) with a React + TypeScript + RTK Query frontend (`client/`).
 
 ---
@@ -9,17 +11,25 @@ AI Battle Arena pairs an Express + LangGraph + MongoDB backend (`backend/`) with
 ## 🟢 Current Project Snapshot
 
 - **Auth & Session Flow (`client/` + `backend/`):**
+  - Authentication is required to access the application (`/analytics` and `/leaderboard` redirect unauthenticated users to `/auth`).
   - JWT authentication via HTTP-only cookies (`cookie-parser`) and `Authorization: Bearer <token>` fallback, persisted across page refreshes.
-  - `100vh` split-screen Auth Page (`/auth`) locked to Light Mode with `BorderBeam` card swapping between `Sign In` and `Register`, plus a `Browse Global Analytics` guest entry.
+  - `100vh` split-screen Auth Page (`/auth`) locked to Light Mode with `BorderBeam` card swapping between `Sign In` and `Register`.
 - **Analytics Dashboard (`/analytics`):**
-  - Light & Dark theme support using unified CSS design tokens (`Roobert` headings, `Open Sans` body, `JetBrains Mono` tabular metrics).
+  - Light & Dark theme support using unified CSS design tokens (`Roobert` headings, `Open Sans` body, `JetBrains Mono` / `tabular-nums` metrics).
   - `User` vs. `Global` scope toggle and `Benchmark runs only` filter (`includeNonBenchmark`).
-  - 4 KPI summary cards, 52-week `Coding Activity` contribution heatmap (with `Global Arena Activity` fallback), `Model Evaluation Trends` multi-line chart, `Capability Footprint` 5-axis radar chart, `Pass vs. Edge-Case Rate` grouped bar chart, `Verbosity & Stability` dumbbell chart, `Evaluation Mix` donut chart, `Top 3 Models`, and `Recent Battles`.
-  - Smooth scrolling via a global `useLenis` hook and GSAP `gsap.context()` chart/card reveal animations.
+  - **User Scope:** 52-week `Coding Activity` contribution heatmap with full-year future-day empty cells.
+  - **Global Scope:** 50/50 split **Mode & Outcome Breakdown** card (`Mode Coverage` donut + `Mode & Outcome Inspector` with `All | Coding | Standard | Reasoning`, `Decisive Wins vs. Draws`, `Latency Breakdown`, and `Mode Evidence`).
+  - 4 KPI summary cards, `Model Evaluation Trends` multi-line chart (with match counts), `Capability Footprint` 5-axis radar chart, `Pass vs. Edge-Case Rate` grouped bar chart, `Verbosity & Stability` dumbbell chart, `Evaluation Mix` donut chart, `Top 3 Models`, and `Recent Battles`.
+  - Smooth scrolling via a global `useLenis` hook (`data-lenis-prevent` on nested scroll containers) and GSAP `gsap.context()` reveal animations.
+- **Leaderboard (`/leaderboard`):**
+  - `Global` / `User` scope toggle, mode filter tabs (`All Modes`, `Coding`, `Standard`, `Reasoning`), `Benchmark only`, `Min matches`, `Provider`, model search, and `Reset`.
+  - 3-column highlight strip, mode-aware bar + 95% confidence interval chart, and zero-shake `Rankings` section with `Table` (Gold/Silver/Bronze top 3 ranks, hidden-scrollbar vertical scroll) and `Pareto Frontier` (electric-blue step-line, interactive popups on all markers, `On the frontier` rail), plus a slide-over `ModelInspectorDrawer`.
+- **Automatic Provider SVG & Canonical Model System:**
+  - `resolveModelProviderIcon` + `<ModelProviderBadge />` automatically resolves bundled provider SVGs (Groq, Google, Cohere, NVIDIA, LiquidAI, Particle AI, ERNIE, OpenRouter, etc.) with a deterministic monogram fallback.
+  - `resolveModelName`, `mergeModelMatrix`, and `mergeCodingEloLeaderboard` normalize and merge duplicate `id`/`name` records via `/api/llms`.
 - **Backend Evaluation & Telemetry (`backend/`):**
-  - Multi-provider `ModelRegistry` across Groq, Cohere, Gemini, and OpenRouter.
-  - Three battle graphs: `Standard`, `Reasoning` (5-stage structured reasoning), and `Coding` (sandbox execution, edge-case testing, leak/suspicious-pass audit, and Elo leaderboard/matrix).
-  - MongoDB persistence (`BattleRun` & `CodingElo` models) and `/api/runs/analytics` aggregation pipeline.
+  - Centralized `ModelRegistry` with 9 registered models across Groq, Cohere, Google, and OpenRouter (`openrouter-model-1` through `openrouter-model-5`).
+  - Three battle graphs: `Standard` and `Reasoning` (linked to authenticated `userId` via `optionalAuth`), plus `Coding` (sandbox execution, edge-case testing, leak/suspicious-pass audit, and Elo leaderboard/matrix).
 
 ---
 
@@ -27,14 +37,14 @@ AI Battle Arena pairs an Express + LangGraph + MongoDB backend (`backend/`) with
 
 ```text
                          ┌────────────────────────┐
-                         │      USER / GUEST      │
+                         │   AUTHENTICATED USER   │
                          └───────────┬────────────┘
                                      │
                                      ▼
                 ┌─────────────────────────────────────────┐
                 │          FRONTEND (client/)             │
                 │  React · TypeScript · RTK Query · Vite  │
-                │  /auth (Light Mode)  <->  /analytics    │
+                │  /auth  ──►  /analytics & /leaderboard  │
                 └────────────────────┬────────────────────┘
                                      │  /api/* (Cookie + Bearer JWT)
                                      ▼
@@ -66,32 +76,40 @@ Ai_Battle_Arena/
 │   ├── server.ts                         # Connects MongoDB & starts Express on port 3000
 │   └── src/
 │       ├── app.ts                        # Express app, CORS, cookie-parser, /health & /api/* routes
-│       ├── config/                       # Env config & Mongoose DB connection
+│       ├── config/                       # Env config (OPENROUTER_MODEL_1..5) & Mongoose DB connection
 │       ├── middlewares/auth/             # requireAuth & optionalAuth (cookie + Bearer JWT)
-│       ├── models/                       # ModelRegistry, LLM plugins, BattleRun/User/CodingElo schemas
+│       ├── models/                       # ModelRegistry (9 models), LLM plugins, BattleRun/User/CodingElo
 │       ├── modules/
 │       │   ├── auth/                     # /api/auth (register, login, logout, me)
-│       │   ├── battles/                  # /api/battle
+│       │   ├── battles/                  # /api/battle (optionalAuth -> userId telemetry)
 │       │   ├── codingBattles/            # /api/coding & /api/coding-elo
 │       │   ├── llms/                     # /api/llms
 │       │   └── runs/                     # /api/runs & /api/runs/analytics
 │       └── services/                     # Standard/Reasoning/Coding graphs, sandbox runner, Elo, audit
 └── client/
     ├── index.html                        # Fonts (Roobert, Open Sans, JetBrains Mono) & app root
+    ├── public/ss/1.png                   # Application preview screenshot
     ├── vite.config.ts                    # Tailwind CSS v4, @ alias, /api -> localhost:3000 proxy
     └── src/
-        ├── App.tsx                       # Session bootstrap (/api/auth/me), global useLenis, routes
-        ├── global.css                    # Light/Dark CSS tokens & auth-horizon-bg
+        ├── App.tsx                       # Session bootstrap (/api/auth/me), global useLenis, protected routes
+        ├── global.css                    # Light/Dark CSS tokens, scrollbar-gutter: stable, auth-horizon-bg
         ├── hooks/useLenis.ts             # Global Lenis smooth-scroll hook
+        ├── lib/
+        │   ├── modelResolver.ts          # Canonical model name resolver & duplicate metric merger
+        │   ├── providerIconResolver.ts   # Automatic provider SVG & monogram fallback resolver
+        │   ├── modeBreakdownAdapter.ts   # Global Mode & Outcome Breakdown telemetry adapter
+        │   └── leaderboardAdapter.ts     # Leaderboard snapshot, CI95, & mode-aware adapter
         ├── store/                        # Redux store, RTK Query apiSlice, authSlice, themeSlice
         ├── types/analytics.types.ts      # Strict TypeScript contracts for auth, runs, & analytics
         ├── components/
         │   ├── ui/                       # shadcn/ui primitives (Card, Button, Avatar, Tabs, Table, etc.)
-        │   ├── shared/                   # CodeArenaLogo (AI Battle Arena) & BorderBeam
-        │   └── analytics/                # Header, KPI strip, Heatmap, Charts, Top 3 & Recent Battles
+        │   ├── shared/                   # CodeArenaLogo, BorderBeam, ModelProviderBadge
+        │   ├── analytics/                # Header, KPI strip, Heatmap, Mode Breakdown, Charts, Top 3 & Battles
+        │   └── leaderboard/              # EloConfidenceChart, RankingsSection (Table/Pareto), ModelInspectorDrawer
         └── pages/
             ├── AuthPage.tsx              # 100vh Light-Mode split Sign In / Register page
-            └── AnalyticsDashboardPage.tsx# Aggregate User / Global analytics dashboard
+            ├── AnalyticsDashboardPage.tsx# Aggregate User / Global analytics dashboard
+            └── LeaderboardPage.tsx       # Mode-aware Leaderboard, Pareto Frontier, & Inspector
 ```
 
 ---
@@ -106,7 +124,7 @@ Ai_Battle_Arena/
 | `POST` | `/api/auth/logout` | Clear auth cookie |
 | `GET` | `/api/auth/me` | Return authenticated user profile (`requireAuth`) |
 | `GET` | `/api/llms` | List all registered models and capabilities |
-| `POST` | `/api/battle/invoke` | Run `standard` or `reasoning` battles over SSE |
+| `POST` | `/api/battle/invoke` | Run `standard` or `reasoning` battles over SSE (`optionalAuth`) |
 | `POST` | `/api/coding/*` | Run coding battles with sandbox test execution & audit |
 | `GET` | `/api/coding-elo/*` | Fetch coding Elo leaderboard and head-to-head matrix |
 | `GET` | `/api/runs` | Paginated battle runs (`scope=user\|global`, `limit`, `isBenchmark`) |
@@ -122,7 +140,7 @@ cd backend
 npm install
 npm run dev
 ```
-Configure `backend/.env` with `DATABASE_URL`, `JWT_SECRET`, `COOKIE_NAME`, and your LLM provider API keys (`GROQ_API_KEY`, `COHERE_API_KEY`, `GEMINI_API_KEY`, `OPEN_ROUTER_API_KEY`, `TAVLY_API_KEY`).
+Configure `backend/.env` with `DATABASE_URL`, `JWT_SECRET`, `COOKIE_NAME`, and your LLM provider API keys (`GROQ_API_KEY`, `COHERE_API_KEY`, `GEMINI_API_KEY`, `OPEN_ROUTER_API_KEY`, `TAVLY_API_KEY`, plus `OPENROUTER_MODEL_1..5` and `OPENROUTER_MODEL_1_NAME..5_NAME`).
 
 ### 2. Start the Frontend (`http://localhost:5173`)
 ```bash
@@ -130,7 +148,7 @@ cd client
 npm install
 npm run dev
 ```
-Open `http://localhost:5173/auth` to sign in or register, or `http://localhost:5173/analytics?scope=global` to browse public global analytics.
+Open `http://localhost:5173/auth` to sign in or register, then explore `/analytics` and `/leaderboard`.
 
 ### 3. Build & Type-Check Frontend
 ```bash
