@@ -9,7 +9,11 @@ import {
   User,
 } from "lucide-react";
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
-import { EloConfidenceChart } from "@/components/leaderboard/EloConfidenceChart";
+import {
+  EloConfidenceChart,
+  type EntityView,
+} from "@/components/leaderboard/EloConfidenceChart";
+import { LeaderboardHeroBand } from "@/components/leaderboard/LeaderboardHeroBand";
 import { ModelInspectorDrawer } from "@/components/leaderboard/ModelInspectorDrawer";
 import { RankingsSection } from "@/components/leaderboard/RankingsSection";
 import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
@@ -28,7 +32,7 @@ import {
   mergeCodingEloLeaderboard,
   mergeModelMatrix,
 } from "@/lib/modelResolver";
-import { formatNumber } from "@/lib/utils";
+import { formatDeltaPts, formatNumber } from "@/lib/utils";
 import {
   useGetLlmsQuery,
   useGetRecentRunsQuery,
@@ -48,10 +52,11 @@ function formatSec(ms: number | null): string {
   return `${(ms / 1000).toFixed(2)} s`;
 }
 
-// Renders the full Leaderboard page with zero-shake layout, filters, highlight strip, Elo CI chart, and Rankings.
+// Renders the full Leaderboard page with widened layout, editorial hero band, and zero-jitter table.
 export function LeaderboardPage() {
   const [scope, setScope] = useState<"global" | "user">("global");
   const [mode, setMode] = useState<LeaderboardMode>("all");
+  const [entityView, setEntityView] = useState<EntityView>("models");
   const [benchmarkOnly, setBenchmarkOnly] = useState(true);
   const [minMatches, setMinMatches] = useState<number>(0);
   const [providerFilter, setProviderFilter] = useState<string>("all");
@@ -120,6 +125,7 @@ export function LeaderboardPage() {
   // Resets all leaderboard filters back to their default state.
   function handleResetFilters() {
     setMode("all");
+    setEntityView("models");
     setBenchmarkOnly(true);
     setMinMatches(0);
     setProviderFilter("all");
@@ -140,81 +146,46 @@ export function LeaderboardPage() {
     <div className="min-h-screen bg-background text-foreground">
       <DashboardHeader />
 
-      <main className="mx-auto max-w-[1280px] space-y-5 px-4 py-6 sm:px-6 sm:py-8">
-        {/* Top Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Leaderboard
-              </h1>
-              <Badge variant="secondary" className="text-[11px]">
-                {scope === "global" ? "Global Scope" : "User Scope"}
-              </Badge>
-            </div>
-            <p className="mt-1 text-xs tabular-nums text-muted-foreground sm:text-sm">
-              {formatNumber(snapshot.modeCounts.total)} verified runs ·{" "}
-              {formatNumber(snapshot.modeCounts.coding)} coding ·{" "}
-              {formatNumber(snapshot.modeCounts.standard)} standard ·{" "}
-              {formatNumber(snapshot.modeCounts.reasoning)} reasoning
-            </p>
-          </div>
+      <main className="mx-auto w-full max-w-[1480px] space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {/* Editorial Hero Band + Live Verified Runs + Looping Standings Stack */}
+        <LeaderboardHeroBand
+          modeCounts={snapshot.modeCounts}
+          mode={mode}
+          topRows={snapshot.rows}
+          catalog={catalog}
+          onSelectModel={setInspectedRow}
+          isLoading={isAnalyticsLoading}
+        />
 
-          <div
-            role="group"
-            aria-label="Leaderboard scope"
-            className="inline-flex self-start rounded-xl border border-border bg-card p-1 sm:self-auto"
-          >
-            <button
-              type="button"
-              onClick={() => setScope("global")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
-                scope === "global"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Globe className="h-3.5 w-3.5" />
-              <span>Global</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("user")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
-                scope === "user"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <User className="h-3.5 w-3.5" />
-              <span>User</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Filter Strip */}
+        {/* Scope & Filter Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 p-2.5">
-          <div
-            role="tablist"
-            aria-label="Evaluation mode filter"
-            className="inline-flex flex-wrap items-center gap-1"
-          >
-            {MODE_TABS.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={mode === tab.key}
-                onClick={() => setMode(tab.key)}
-                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                  mode === tab.key
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="tablist"
+              aria-label="Evaluation mode filter"
+              className="inline-flex flex-wrap items-center gap-1"
+            >
+              {MODE_TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === tab.key}
+                  onClick={() => setMode(tab.key)}
+                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                    mode === tab.key
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <Badge variant="secondary" className="hidden text-[11px] xl:inline-flex">
+              {scope === "global" ? "Global Scope" : "User Scope"}
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -231,7 +202,7 @@ export function LeaderboardPage() {
               aria-label="Minimum matches"
               value={minMatches}
               onChange={(e) => setMinMatches(Number(e.target.value))}
-              className="h-8 cursor-pointer rounded-xl border border-border bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-8 cursor-pointer rounded-xl border border-border bg-background px-2.5 text-xs text-foreground transition-colors focus-visible:border-foreground/35 focus-visible:outline-none"
             >
               <option value={0}>Min matches: All</option>
               <option value={3}>Min matches: 3+</option>
@@ -243,7 +214,7 @@ export function LeaderboardPage() {
               aria-label="Filter by provider"
               value={providerFilter}
               onChange={(e) => setProviderFilter(e.target.value)}
-              className="h-8 cursor-pointer rounded-xl border border-border bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-8 cursor-pointer rounded-xl border border-border bg-background px-2.5 text-xs text-foreground transition-colors focus-visible:border-foreground/35 focus-visible:outline-none"
             >
               <option value="all">Provider: All</option>
               {snapshot.providers.map((prov) => (
@@ -274,6 +245,37 @@ export function LeaderboardPage() {
               <RotateCcw className="h-3 w-3" />
               <span>Reset</span>
             </Button>
+
+            <div
+              role="group"
+              aria-label="Leaderboard scope"
+              className="inline-flex rounded-xl border border-border bg-background p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setScope("global")}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  scope === "global"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Globe className="h-3 w-3" />
+                <span>Global</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope("user")}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  scope === "user"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <User className="h-3 w-3" />
+                <span>User</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -307,9 +309,47 @@ export function LeaderboardPage() {
           </div>
         )}
 
-        {/* 3-Column Hairline-Separated Highlight Strip */}
+        {/* Unified Showcase Card: Models | Labs + 3-Column Highlight Strip + Bar/Whisker Chart */}
         <Card className="overflow-hidden">
-          <div className="grid min-h-[108px] grid-cols-1 divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+          <div className="flex items-center justify-between border-b border-border/70 px-5 py-3">
+            <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              INDEX LEADERS
+            </span>
+            <div
+              role="tablist"
+              aria-label="Entity grouping"
+              className="inline-flex rounded-lg border border-border bg-background p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={entityView === "models"}
+                onClick={() => setEntityView("models")}
+                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                  entityView === "models"
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Models
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={entityView === "labs"}
+                onClick={() => setEntityView("labs")}
+                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                  entityView === "labs"
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Labs
+              </button>
+            </div>
+          </div>
+
+          <div className="grid min-h-[112px] grid-cols-1 divide-y divide-border border-b border-border/70 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
             {/* TOP ELO / TOP JUDGE */}
             <div className="flex flex-col justify-between p-5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
@@ -332,14 +372,14 @@ export function LeaderboardPage() {
                       catalog={catalog}
                       size="md"
                     />
-                    <span className="truncate text-lg font-bold text-foreground">
+                    <span className="font-heading truncate text-xl font-bold text-foreground">
                       {topElo.model}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                  <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
                     {formatNumber(topElo.elo)} Elo
                     {eloLeadPts !== null && eloLeadPts > 0
-                      ? `. ${eloLeadPts} pts above rank 2.`
+                      ? `. ${formatDeltaPts(eloLeadPts)} pts above rank 2.`
                       : "."}
                   </p>
                 </>
@@ -351,11 +391,11 @@ export function LeaderboardPage() {
                       catalog={catalog}
                       size="md"
                     />
-                    <span className="truncate text-lg font-bold text-foreground">
+                    <span className="font-heading truncate text-xl font-bold text-foreground">
                       {topElo.model}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                  <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
                     {topElo.judgeScore.toFixed(1)} / 10 Judge ·{" "}
                     {topElo.winRate.toFixed(1)}% win rate
                   </p>
@@ -385,11 +425,11 @@ export function LeaderboardPage() {
                       catalog={catalog}
                       size="md"
                     />
-                    <span className="truncate text-lg font-bold text-foreground">
+                    <span className="font-heading truncate text-xl font-bold text-foreground">
                       {bestCodingPass.model}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                  <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
                     {bestCodingPass.passRate.toFixed(2)} pass rate · Edge{" "}
                     {bestCodingPass.edgeCasePassRate !== null
                       ? bestCodingPass.edgeCasePassRate.toFixed(2)
@@ -419,11 +459,11 @@ export function LeaderboardPage() {
                       catalog={catalog}
                       size="md"
                     />
-                    <span className="truncate text-lg font-bold text-foreground">
+                    <span className="font-heading truncate text-xl font-bold text-foreground">
                       {fastestVerified.model}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                  <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
                     {formatSec(fastestVerified.meanLatencyMs)} E2E · Gen{" "}
                     {formatSec(fastestVerified.genLatencyMs)}
                   </p>
@@ -435,17 +475,17 @@ export function LeaderboardPage() {
               )}
             </div>
           </div>
-        </Card>
 
-        {/* Mode-Aware Bar + 95% Confidence Interval Chart */}
-        <EloConfidenceChart
-          rows={filteredRows}
-          mode={mode}
-          catalog={catalog}
-          selectedModel={inspectedRow?.model ?? null}
-          onSelectModel={setInspectedRow}
-          isLoading={isAnalyticsLoading}
-        />
+          <EloConfidenceChart
+            rows={filteredRows}
+            mode={mode}
+            entityView={entityView}
+            catalog={catalog}
+            selectedModel={inspectedRow?.model ?? null}
+            onSelectModel={setInspectedRow}
+            isLoading={isAnalyticsLoading}
+          />
+        </Card>
 
         {/* Rankings Table / Pareto Frontier */}
         <RankingsSection

@@ -23,6 +23,15 @@ export function formatNumber(value: number | null | undefined, decimals = 0): st
   return decimals > 0 ? value.toFixed(decimals) : Math.round(value).toLocaleString();
 }
 
+// Formats a point delta cleanly to at most 1 decimal place, eliminating IEEE-754 float noise.
+export function formatDeltaPts(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
 // Formats a nullable millisecond duration into a readable ms string or em-dash fallback.
 export function formatMs(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) {

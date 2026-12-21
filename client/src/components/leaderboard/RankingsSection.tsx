@@ -265,11 +265,10 @@ export function RankingsSection({
               role="tab"
               aria-selected={view === "table"}
               onClick={() => setView("table")}
-              className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                view === "table"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-colors ${view === "table"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               Table
             </button>
@@ -278,11 +277,10 @@ export function RankingsSection({
               role="tab"
               aria-selected={view === "pareto"}
               onClick={() => setView("pareto")}
-              className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                view === "pareto"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-colors ${view === "pareto"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               Pareto Frontier
             </button>
@@ -309,7 +307,7 @@ export function RankingsSection({
               className="max-h-[460px] min-h-0 overflow-x-auto overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
               <table className="w-full border-collapse text-xs">
-                <thead className="sticky top-0 z-10 border-b border-border bg-card/95 backdrop-blur-sm">
+                <thead className="sticky top-0 z-10 border-b border-border bg-card">
                   <tr className="text-[11px] font-medium text-muted-foreground">
                     <th className="px-4 py-3 text-left">RANK</th>
                     <th className="px-3 py-3 text-left">MODEL</th>
@@ -373,7 +371,7 @@ export function RankingsSection({
                         {renderSortIcon("meanLatencyMs")}
                       </button>
                     </th>
-                    <th className="px-4 py-3 text-right">INTEGRITY</th>
+                    <th className="px-4 py-3 text-right">RECENT FORM</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -385,18 +383,17 @@ export function RankingsSection({
                       : 0;
                     const latPct = row.meanLatencyMs
                       ? Math.min(
-                          100,
-                          Math.max(8, (row.meanLatencyMs / maxLatencyMs) * 100)
-                        )
+                        100,
+                        Math.max(8, (row.meanLatencyMs / maxLatencyMs) * 100)
+                      )
                       : 0;
 
                     return (
                       <tr
                         key={row.model}
                         onClick={() => onSelectModel(row)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected ? "bg-primary/10" : "hover:bg-muted/60"
-                        }`}
+                        className={`cursor-pointer ${isSelected ? "bg-primary/10" : ""
+                          }`}
                       >
                         <td className="px-4 py-3.5">
                           <span
@@ -505,16 +502,32 @@ export function RankingsSection({
                         </td>
 
                         <td className="px-4 py-3.5 text-right tabular-nums">
-                          <Badge
-                            variant={
-                              row.suspiciousPasses > 0 || row.leaks > 0
-                                ? "destructive"
-                                : "success"
-                            }
-                            className="text-[10px]"
-                          >
-                            {row.suspiciousPasses} susp · {row.leaks} leaks
-                          </Badge>
+                          {row.recentForm.length === 0 ? (
+                            <span className="text-muted-foreground">—</span>
+                          ) : (
+                            <div className="inline-flex items-center justify-end gap-1">
+                              {row.recentForm.map((result, fIdx) => (
+                                <span
+                                  key={fIdx}
+                                  title={
+                                    result === "W"
+                                      ? "Win"
+                                      : result === "L"
+                                        ? "Loss"
+                                        : "Draw"
+                                  }
+                                  className={`inline-flex h-5 w-5 items-center justify-center rounded-md border text-[10px] font-semibold ${result === "W"
+                                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                    : result === "L"
+                                      ? "border-destructive/35 bg-destructive/15 text-destructive"
+                                      : "border-border bg-muted text-muted-foreground"
+                                    }`}
+                                >
+                                  {result}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -599,11 +612,10 @@ export function RankingsSection({
                             left: `${pt.xPct}%`,
                             top: `${pt.yPct}%`,
                           }}
-                          className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-[3px] border transition-transform hover:scale-125 ${
-                            isActive
-                              ? "border-primary bg-primary scale-125"
-                              : "border-white/30 bg-[#525866]"
-                          }`}
+                          className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-[3px] border transition-transform hover:scale-125 ${isActive
+                            ? "border-primary bg-primary scale-125"
+                            : "border-white/30 bg-[#525866]"
+                            }`}
                         />
                       );
                     })}
@@ -640,9 +652,8 @@ export function RankingsSection({
                           }
                         />
                         <span
-                          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-popover/90 px-1.5 py-0.5 text-[10px] font-medium text-foreground shadow-sm ${
-                            placeBelow ? "top-6" : "-top-6"
-                          }`}
+                          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-popover/90 px-1.5 py-0.5 text-[10px] font-medium text-foreground shadow-sm ${placeBelow ? "top-6" : "-top-6"
+                            }`}
                         >
                           {shortParetoLabel(pt.row.model)}
                         </span>
@@ -659,11 +670,10 @@ export function RankingsSection({
                       onMouseLeave={() => setHoveredParetoModel(null)}
                       style={{
                         left: `${Math.min(72, Math.max(12, activePoint.xPct))}%`,
-                        top: `${
-                          activePoint.yPct > 55
-                            ? activePoint.yPct - 6
-                            : activePoint.yPct + 6
-                        }%`,
+                        top: `${activePoint.yPct > 55
+                          ? activePoint.yPct - 6
+                          : activePoint.yPct + 6
+                          }%`,
                         transform:
                           activePoint.yPct > 55
                             ? "translate(-50%, -100%)"

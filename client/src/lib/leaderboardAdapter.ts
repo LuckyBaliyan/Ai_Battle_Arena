@@ -33,6 +33,7 @@ export interface LeaderboardRow {
   suspiciousPasses: number;
   leaks: number;
   lowSample: boolean;
+  recentForm: Array<"W" | "L" | "D">;
   modeBreakdown: {
     coding: number;
     standard: number;
@@ -142,6 +143,7 @@ export function buildLeaderboardSnapshot(params: {
       totalLatencies: number[];
       genLatencies: number[];
       nonCodingScores: number[];
+      recentForm: Array<"W" | "L" | "D">;
       modeBreakdown: { coding: number; standard: number; reasoning: number };
     }
   >();
@@ -156,6 +158,7 @@ export function buildLeaderboardSnapshot(params: {
         totalLatencies: [],
         genLatencies: [],
         nonCodingScores: [],
+        recentForm: [],
         modeBreakdown: { coding: 0, standard: 0, reasoning: 0 },
       };
       runStats.set(name, entry);
@@ -186,11 +189,17 @@ export function buildLeaderboardSnapshot(params: {
     const winner = getWinningModel(run, catalog);
     if (winner === m1) {
       s1All.wins += 1;
+      if (s1All.recentForm.length < 5) s1All.recentForm.push("W");
+      if (s2All.recentForm.length < 5) s2All.recentForm.push("L");
     } else if (winner === m2) {
       s2All.wins += 1;
+      if (s2All.recentForm.length < 5) s2All.recentForm.push("W");
+      if (s1All.recentForm.length < 5) s1All.recentForm.push("L");
     } else {
       s1All.draws += 1;
       s2All.draws += 1;
+      if (s1All.recentForm.length < 5) s1All.recentForm.push("D");
+      if (s2All.recentForm.length < 5) s2All.recentForm.push("D");
     }
 
     const { genMs, totalMs } = getRunLatencies(run);
@@ -334,6 +343,7 @@ export function buildLeaderboardSnapshot(params: {
       suspiciousPasses: eloEntry?.suspiciousPasses ?? 0,
       leaks: 0,
       lowSample: matches > 0 && matches < 5,
+      recentForm: runItem ? [...runItem.recentForm].reverse() : [],
       modeBreakdown: runItem?.modeBreakdown ?? {
         coding: matrixItem?.codingMatches ?? 0,
         standard: Math.max(

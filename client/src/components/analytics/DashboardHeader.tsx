@@ -82,7 +82,7 @@ export function DashboardHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between px-4 sm:px-6">
+      <div className="mx-auto flex h-14 w-full max-w-[1480px] items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link to="/analytics" aria-label="AI Battle Arena Home">
           <CodeArenaLogo />
         </Link>
@@ -101,11 +101,10 @@ export function DashboardHeader() {
                   key={item.label}
                   to={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                    isActive
-                      ? "bg-muted text-foreground"
-                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                  }`}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${isActive
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                    }`}
                 >
                   {item.label}
                 </Link>

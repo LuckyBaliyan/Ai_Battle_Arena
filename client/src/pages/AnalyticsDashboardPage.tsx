@@ -162,7 +162,7 @@ export function AnalyticsDashboardPage() {
     <div ref={pageRef} className="min-h-screen bg-background text-foreground">
       <DashboardHeader />
 
-      <main className="mx-auto max-w-[1280px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-[1480px] space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {/* Title & Controls Row */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
