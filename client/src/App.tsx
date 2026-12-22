@@ -3,6 +3,8 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useLenis } from "@/hooks/useLenis";
 import { AnalyticsDashboardPage } from "@/pages/AnalyticsDashboardPage";
+import { ArenaModeSelectPage } from "@/pages/ArenaModeSelectPage";
+import { ArenaPage } from "@/pages/ArenaPage";
 import { AuthPage } from "@/pages/AuthPage";
 import { LeaderboardPage } from "@/pages/LeaderboardPage";
 import { useGetMeQuery } from "@/store/apiSlice";
@@ -76,6 +78,34 @@ export function App() {
               </div>
             ) : user ? (
               <LeaderboardPage />
+            ) : (
+              <Navigate to="/auth" replace />
+            )
+          }
+        />
+        <Route
+          path="/arena"
+          element={
+            !authChecked ? (
+              <div className="flex min-h-screen items-center justify-center bg-background text-xs text-muted-foreground">
+                Loading session...
+              </div>
+            ) : user ? (
+              <ArenaModeSelectPage />
+            ) : (
+              <Navigate to="/auth" replace />
+            )
+          }
+        />
+        <Route
+          path="/arena/:mode"
+          element={
+            !authChecked ? (
+              <div className="flex min-h-screen items-center justify-center bg-background text-xs text-muted-foreground">
+                Loading session...
+              </div>
+            ) : user ? (
+              <ArenaPage />
             ) : (
               <Navigate to="/auth" replace />
             )

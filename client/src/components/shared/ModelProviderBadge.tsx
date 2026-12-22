@@ -97,8 +97,12 @@ function ProviderSvgGlyph({
     case "openai":
       return (
         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="7.5" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M12 4.5V19.5M5.5 8.2L18.5 15.8M18.5 8.2L5.5 15.8" stroke="currentColor" strokeWidth="1.4" />
+          <path
+            d="M12 2.8a4.2 4.2 0 0 1 3.9 2.6 4.2 4.2 0 0 1 4.2 4.2 4.2 4.2 0 0 1-1.6 3.3 4.2 4.2 0 0 1-2.6 7.5 4.2 4.2 0 0 1-3.9-2.6 4.2 4.2 0 0 1-4.2-4.2 4.2 4.2 0 0 1 1.6-3.3A4.2 4.2 0 0 1 12 2.8Zm0 5.9-2.8 1.6v3.4L12 15.3l2.8-1.6v-3.4L12 8.7Z"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
         </svg>
       );
     case "anthropic":

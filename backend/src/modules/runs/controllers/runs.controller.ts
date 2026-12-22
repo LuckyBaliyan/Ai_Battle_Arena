@@ -1433,7 +1433,15 @@ export async function getBattleRunById(req: Request, res: Response): Promise<voi
                   return;
             }
 
-            res.json({ success: true, data: run });
+            const swapGroupId = String(run.runMetadata?.swapGroupId ?? "").trim();
+            const swapRuns = swapGroupId
+                  ? await BattleRun.find({ "runMetadata.swapGroupId": swapGroupId })
+                          .sort({ "runMetadata.positionSwapped": 1, createdAt: 1 })
+                          .limit(2)
+                          .lean()
+                  : [run];
+
+            res.json({ success: true, data: run, swapRuns });
       } catch (error) {
             console.error("❌ Get run error:", error);
             res.status(500).json({ success: false, message: "Failed to fetch battle run" });

@@ -170,7 +170,16 @@ function extractExecutableCode(
       }
 
       const fallback = (extractedCode ?? "").trim();
-      return looksLikePseudocode(fallback, lang) ? "" : fallback;
+      if (fallback && !looksLikePseudocode(fallback, lang)) {
+            return fallback;
+      }
+
+      const rawTrimmed = rawResponse.trim();
+      if (blocks.length === 0 && rawTrimmed && !looksLikePseudocode(rawTrimmed, lang)) {
+            return rawTrimmed;
+      }
+
+      return "";
 }
 
 function buildCodingSolverPrompt(problem: PreparedCodingProblem): string {

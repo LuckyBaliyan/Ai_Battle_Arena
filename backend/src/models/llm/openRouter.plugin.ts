@@ -229,10 +229,19 @@ export class OpenRouterPlugin implements ModelPlugin {
              * =========================================================
              */
 
+            const msgAny = message as unknown as {
+                  content?: string | null;
+                  reasoning?: string | null;
+                  reasoning_content?: string | null;
+            };
             const content =
-                  typeof message.content === "string"
-                        ? message.content
-                        : "";
+                  typeof msgAny.content === "string" && msgAny.content.trim().length > 0
+                        ? msgAny.content
+                        : typeof msgAny.reasoning_content === "string" && msgAny.reasoning_content.trim().length > 0
+                          ? msgAny.reasoning_content
+                          : typeof msgAny.reasoning === "string"
+                            ? msgAny.reasoning
+                            : "";
 
             const toolCallMatch =
                   content.match(

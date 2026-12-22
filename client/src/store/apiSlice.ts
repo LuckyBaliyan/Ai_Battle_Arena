@@ -104,6 +104,17 @@ export const apiSlice = createApi({
       },
       providesTags: ["Runs"],
     }),
+    // Fetches a single full BattleRun document by ID (plus paired swapRuns if part of a Position-Swap group).
+    getBattleRunById: builder.query<
+      {
+        success: boolean;
+        data: Record<string, any>;
+        swapRuns?: Array<Record<string, any>>;
+      },
+      string
+    >({
+      query: (id) => `/runs/${id}`,
+    }),
   }),
 });
 
@@ -115,4 +126,5 @@ export const {
   useGetLlmsQuery,
   useGetRunsAnalyticsQuery,
   useGetRecentRunsQuery,
+  useLazyGetBattleRunByIdQuery,
 } = apiSlice;

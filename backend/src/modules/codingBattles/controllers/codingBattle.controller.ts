@@ -22,8 +22,8 @@ function hasBothNonEmptySolutions(payload: CodingBattleRunPayload | undefined | 
       const s1 = payload?.solutions?.solution_1;
       const s2 = payload?.solutions?.solution_2;
 
-      const s1Text = (s1?.code ?? s1?.rawResponse ?? "").trim();
-      const s2Text = (s2?.code ?? s2?.rawResponse ?? "").trim();
+      const s1Text = ((s1?.code || "").trim() || (s1?.rawResponse || "").trim());
+      const s2Text = ((s2?.code || "").trim() || (s2?.rawResponse || "").trim());
 
       return Boolean(s1Text.length > 0 && s2Text.length > 0);
 }

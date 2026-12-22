@@ -14,7 +14,7 @@ import { toggleTheme } from "@/store/themeSlice";
 const NAV_ITEMS = [
   { label: "Home", href: "/analytics" },
   { label: "Dashboard", href: "/analytics" },
-  { label: "Arena", href: "/analytics" },
+  { label: "Arena", href: "/arena" },
   { label: "Labs", href: "/analytics" },
   { label: "Leaderboard", href: "/leaderboard" },
   { label: "LLMs", href: "/analytics" },
@@ -95,6 +95,7 @@ export function DashboardHeader() {
             {NAV_ITEMS.map((item) => {
               const isActive =
                 (item.label === "Leaderboard" && pathname === "/leaderboard") ||
+                (item.label === "Arena" && pathname.startsWith("/arena")) ||
                 (item.label === "Dashboard" && pathname === "/analytics");
               return (
                 <Link

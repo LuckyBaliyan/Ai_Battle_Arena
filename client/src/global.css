@@ -196,3 +196,23 @@
     transform: none;
   }
 }
+
+.arena-bottom-glow {
+  background:
+    radial-gradient(
+      90% 60% at 50% 100%,
+      rgba(46, 103, 255, 0.14) 0%,
+      rgba(19, 85, 224, 0.06) 45%,
+      transparent 80%
+    );
+}
+
+.dark .arena-bottom-glow {
+  background:
+    radial-gradient(
+      90% 60% at 50% 100%,
+      rgba(46, 103, 255, 0.18) 0%,
+      rgba(19, 85, 224, 0.08) 45%,
+      transparent 80%
+    );
+}
