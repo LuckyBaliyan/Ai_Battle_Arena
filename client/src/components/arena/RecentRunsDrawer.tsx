@@ -106,11 +106,21 @@ export function RecentRunsDrawer({
                 runs.map((run) => {
                   const m1 = resolveModelName(run.model_1, catalog);
                   const m2 = resolveModelName(run.model_2, catalog);
+                  const scenarioId = run.runMetadata?.scenarioId ?? "";
+                  const promptSnippet = run.prompt
+                    ? run.prompt.replace(/\s+/g, " ").trim().slice(0, 54)
+                    : run.input
+                      ? run.input.replace(/\s+/g, " ").trim().slice(0, 54)
+                      : "";
                   const title =
                     run.problem?.title ||
-                    run.runMetadata?.scenarioId ||
-                    run.prompt?.slice(0, 48) ||
-                    "Battle Run";
+                    run.runMetadata?.title ||
+                    run.runMetadata?.problemTitle ||
+                    run.codingEvaluation?.problemTitle ||
+                    promptSnippet ||
+                    (scenarioId && !scenarioId.startsWith("custom_")
+                      ? scenarioId
+                      : "Battle Run");
                   const winnerSlot =
                     run.codingEval?.winner ??
                     run.reasoningEval?.judge?.winner ??

@@ -12,6 +12,7 @@ export interface SaveBattleRunInput {
       judgeModel?: string;
       runMetadata?: {
             scenarioId?: string;
+            title?: string;
             category?: string;
             isBenchmark?: boolean;
             swapGroupId?: string;
@@ -146,9 +147,14 @@ export async function saveBattleRunTelemetry(
             explicitScenarioId: rawScenarioId,
       });
 
+      const rawTitle = String(
+            runMetadata?.title ?? data?.runMetadata?.title ?? ""
+      ).trim();
+
       const meta = {
             mode: resolvedMode,
             scenarioId,
+            ...(rawTitle ? { title: rawTitle } : {}),
             category: String(
                   runMetadata?.category ??
                   data?.runMetadata?.category ??

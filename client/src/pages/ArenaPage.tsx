@@ -1,12 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft } from "lucide-react";
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowUpRight,
+} from "lucide-react";
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
 import { ArenaComposer } from "@/components/arena/ArenaComposer";
 import { ArenaResponsePanes } from "@/components/arena/ArenaResponsePanes";
 import { ArenaRunBar } from "@/components/arena/ArenaRunBar";
 import { BattleAnalysis } from "@/components/arena/BattleAnalysis";
 import { JudgeVerdict } from "@/components/arena/JudgeVerdict";
+import { MatchupSpecRail } from "@/components/arena/MatchupSpecRail";
 import { RecentRunsDrawer } from "@/components/arena/RecentRunsDrawer";
 import { WinnerHeader } from "@/components/arena/WinnerHeader";
 import { Button } from "@/components/ui/button";
@@ -278,9 +289,72 @@ function mapRunDocToSession(
   };
 }
 
+// Reconstructs an ArenaProblemSpec and prompt text from a saved MongoDB BattleRun document.
+function buildProblemFromRunDoc(
+  doc: Record<string, any>
+): { problem: ArenaProblemSpec; promptText: string } {
+  const savedPrompt =
+    typeof doc.prompt === "string" && doc.prompt.trim()
+      ? doc.prompt.trim()
+      : typeof doc.input === "string" && doc.input.trim()
+        ? doc.input.trim()
+        : "";
+  const scenarioId =
+    typeof doc.runMetadata?.scenarioId === "string" && doc.runMetadata.scenarioId.trim()
+      ? doc.runMetadata.scenarioId.trim()
+      : `saved_${String(doc._id ?? Date.now())}`;
+
+  const matchedPreset = ARENA_PRESETS.find((p) => p.scenarioId === scenarioId);
+  const matchedTextPreset = [...STANDARD_PROMPTS, ...REASONING_PROMPTS].find(
+    (p) => p.id === scenarioId || p.prompt === savedPrompt
+  );
+  const rawTitle =
+    doc.problem?.title ||
+    doc.runMetadata?.problemTitle ||
+    doc.runMetadata?.title ||
+    matchedPreset?.title ||
+    matchedTextPreset?.title ||
+    (savedPrompt
+      ? savedPrompt.replace(/\s+/g, " ").trim().slice(0, 64)
+      : "Custom battle");
+
+  const reconstructedTestCases =
+    matchedPreset?.testCases ??
+    (Array.isArray(doc.codingEval?.sandbox?.solution_1?.caseResults)
+      ? doc.codingEval.sandbox.solution_1.caseResults.map(
+          (c: Record<string, any>, idx: number) => ({
+            id: String(c.testCaseId ?? `tc_${idx + 1}`),
+            input: "",
+            expectedOutput: "",
+            isEdgeCase: Boolean(c.isEdgeCase),
+            source: c.isEdgeCase ? ("adversarial" as const) : ("provided" as const),
+          })
+        )
+      : []);
+
+  const hydratedProblem: ArenaProblemSpec = {
+    scenarioId,
+    title: rawTitle,
+    language: matchedPreset?.language ?? "javascript",
+    entrypoint: matchedPreset?.entrypoint ?? "solve",
+    complexityHint: matchedPreset?.complexityHint ?? "",
+    prompt: savedPrompt || matchedPreset?.prompt || "",
+    timeLimitMs: matchedPreset?.timeLimitMs ?? 3000,
+    memoryLimitMb: matchedPreset?.memoryLimitMb ?? 256,
+    isBenchmark: Boolean(doc.runMetadata?.isBenchmark),
+    testCases: reconstructedTestCases,
+  };
+
+  return {
+    problem: hydratedProblem,
+    promptText: savedPrompt || hydratedProblem.prompt,
+  };
+}
+
 // Renders the unified /arena/:mode workspace with Composer, live SSE RunBar, and results shell.
 export function ArenaPage() {
   const { mode: rawMode } = useParams<{ mode?: string }>();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialRunId = searchParams.get("runId");
   const mode: ArenaMode | null =
@@ -316,7 +390,27 @@ export function ArenaPage() {
       ? catalog[1].id
       : modelBId;
 
-  const [problem, setProblem] = useState<ArenaProblemSpec>(ARENA_PRESETS[0]);
+  const [problem, setProblem] = useState<ArenaProblemSpec>(() => {
+    if (rawMode === "standard") {
+      return {
+        ...ARENA_PRESETS[0],
+        scenarioId: STANDARD_PROMPTS[0].id,
+        title: STANDARD_PROMPTS[0].title,
+        prompt: STANDARD_PROMPTS[0].prompt,
+        isBenchmark: true,
+      };
+    }
+    if (rawMode === "reasoning") {
+      return {
+        ...ARENA_PRESETS[0],
+        scenarioId: REASONING_PROMPTS[0].id,
+        title: REASONING_PROMPTS[0].title,
+        prompt: REASONING_PROMPTS[0].prompt,
+        isBenchmark: true,
+      };
+    }
+    return ARENA_PRESETS[0];
+  });
   const [promptText, setPromptText] = useState(() =>
     rawMode === "standard"
       ? STANDARD_PROMPTS[0].prompt
@@ -360,6 +454,12 @@ export function ArenaPage() {
       .then((res) => {
         if (!active || !res?.data) return;
         const mapped = mapRunDocToSession(res.data, catalog, res.swapRuns);
+        const hydrated = buildProblemFromRunDoc(res.data);
+        setProblem(hydrated.problem);
+        setPromptText(hydrated.promptText);
+        setJudgeModel(mapped.judgeModel);
+        setPositionSwap(mapped.positionSwapEnabled);
+        setIsBenchmark(hydrated.problem.isBenchmark);
         setModelAId(mapped.primaryModelId);
         setModelBId(mapped.secondaryModelId);
         setSession(mapped);
@@ -450,6 +550,16 @@ export function ArenaPage() {
       const res = await fetchRunById(run._id).unwrap();
       if (res?.data) {
         const mapped = mapRunDocToSession(res.data, catalog, res.swapRuns);
+        if (mapped.mode !== mode) {
+          navigate(`/arena/${mapped.mode}?runId=${run._id}`, { replace: true });
+          return;
+        }
+        const hydrated = buildProblemFromRunDoc(res.data);
+        setProblem(hydrated.problem);
+        setPromptText(hydrated.promptText);
+        setJudgeModel(mapped.judgeModel);
+        setPositionSwap(mapped.positionSwapEnabled);
+        setIsBenchmark(hydrated.problem.isBenchmark);
         setModelAId(mapped.primaryModelId);
         setModelBId(mapped.secondaryModelId);
         setSession(mapped);
@@ -527,17 +637,23 @@ export function ArenaPage() {
   };
 
   const activeTitle =
-    mode === "coding"
-      ? problem.title
-      : promptText.slice(0, 64) || `${MODE_LABELS[mode]} battle`;
+    problem.title?.trim() ||
+    promptText.slice(0, 64) ||
+    `${MODE_LABELS[mode]} battle`;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-background text-foreground">
       <DashboardHeader />
 
-      <main className="mx-auto w-full max-w-[1480px] space-y-6 px-4 py-7 sm:px-6 lg:px-8">
-        {/* Single Back Link + Recent Runs */}
-        <div className="flex items-center justify-between">
+      {/* Subtle bottom horizon glow matching /arena */}
+      <div
+        className="arena-bottom-glow pointer-events-none fixed inset-x-0 bottom-0 z-0 h-56"
+        aria-hidden="true"
+      />
+
+      <main className="relative z-10 mx-auto w-full max-w-[1480px] flex-1 space-y-6 px-4 py-7 sm:px-6 lg:px-8">
+        {/* Header: Breadcrumb + Recent runs (N) + Battle Vault ↗ */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm">
             <Link
               to="/arena"
@@ -552,42 +668,68 @@ export function ArenaPage() {
             </h1>
           </div>
 
-          {viewPhase === "compose" && (
+          <div className="flex items-center gap-2.5">
             <button
               ref={recentTriggerRef}
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
             >
-              Recent runs
+              <span>Recent runs</span>
+              <span className="font-mono tabular-nums text-muted-foreground">
+                ({recentRunsRes?.data?.length ?? 0})
+              </span>
             </button>
-          )}
+
+            <Link
+              to="/arena/vault"
+              className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
+            >
+              <span>Battle Vault</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
+            </Link>
+          </div>
         </div>
 
         {viewPhase === "compose" ? (
-          <ArenaComposer
-            mode={mode}
-            catalog={catalog}
-            modelAId={effectiveModelAId}
-            modelBId={effectiveModelBId}
-            judgeModel={judgeModel}
-            positionSwap={positionSwap}
-            isBenchmark={isBenchmark}
-            problem={problem}
-            promptText={promptText}
-            isRunning={runStatus === "running" && viewPhase !== "compose"}
-            hasExistingResult={Boolean(session)}
-            onChangeModelA={setModelAId}
-            onChangeModelB={setModelBId}
-            onSwapModels={handleSwapModels}
-            onChangeJudgeModel={setJudgeModel}
-            onChangePositionSwap={setPositionSwap}
-            onChangeIsBenchmark={setIsBenchmark}
-            onChangeProblem={setProblem}
-            onChangePromptText={setPromptText}
-            onBackToResults={() => setViewPhase("run")}
-            onRunBattle={handleRunBattle}
-          />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="lg:col-span-8">
+              <ArenaComposer
+                mode={mode}
+                catalog={catalog}
+                modelAId={effectiveModelAId}
+                modelBId={effectiveModelBId}
+                judgeModel={judgeModel}
+                positionSwap={positionSwap}
+                isBenchmark={isBenchmark}
+                problem={problem}
+                promptText={promptText}
+                isRunning={runStatus === "running" && viewPhase !== "compose"}
+                hasExistingResult={Boolean(session)}
+                onChangeModelA={setModelAId}
+                onChangeModelB={setModelBId}
+                onSwapModels={handleSwapModels}
+                onChangeJudgeModel={setJudgeModel}
+                onChangePositionSwap={setPositionSwap}
+                onChangeIsBenchmark={setIsBenchmark}
+                onChangeProblem={setProblem}
+                onChangePromptText={setPromptText}
+                onBackToResults={() => setViewPhase("run")}
+                onRunBattle={handleRunBattle}
+              />
+            </div>
+
+            <div className="lg:col-span-4">
+              <MatchupSpecRail
+                mode={mode}
+                judgeModel={judgeModel}
+                isBenchmark={isBenchmark}
+                positionSwap={positionSwap}
+                problem={problem}
+                catalog={catalog}
+              />
+            </div>
+          </div>
         ) : (
           <div className="space-y-5">
             <ArenaRunBar

@@ -18,6 +18,7 @@ const RunMetadataSchema = new Schema(
                   required: true,
             },
             scenarioId: { type: String, default: "" },
+            title: { type: String, default: "" },
             category: { type: String, default: "general" },
             isBenchmark: { type: Boolean, default: false },
             swapGroupId: { type: String, default: "" },

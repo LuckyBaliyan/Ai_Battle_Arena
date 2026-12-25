@@ -14,6 +14,7 @@ export async function invokeBattle(req: Request, res: Response): Promise<void> {
             model2,
             mode = "standard",
             scenarioId,
+            title,
             category,
             isBenchmark,
             swapGroupId,
@@ -97,6 +98,9 @@ export async function invokeBattle(req: Request, res: Response): Promise<void> {
                         model_2: model2,
                         runMetadata: {
                               scenarioId,
+                              ...(typeof title === "string" && title.trim()
+                                    ? { title: title.trim() }
+                                    : {}),
                               category,
                               isBenchmark,
                               swapGroupId,

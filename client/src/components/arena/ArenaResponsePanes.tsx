@@ -530,7 +530,7 @@ export function ArenaResponsePanes({
                   width: fullscreenSide ? "100%" : undefined,
                   flexBasis: fullscreenSide ? "100%" : pane.widthStyle,
                 }}
-                className="flex min-w-0 flex-col border-b border-border last:border-b-0 lg:border-b-0"
+                className="flex min-w-0 flex-col border-b border-border last:border-b-0 max-lg:!basis-auto lg:border-b-0"
               >
                 {/* Pane Header */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">

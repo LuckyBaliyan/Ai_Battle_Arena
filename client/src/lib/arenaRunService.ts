@@ -102,9 +102,55 @@ export function validateCodingJson(rawJson: string): {
     return { valid: false, spec: null, errors };
   }
 
+  const normalizedSpec: ArenaProblemSpec = {
+    scenarioId:
+      typeof obj.scenarioId === "string" && obj.scenarioId.trim()
+        ? obj.scenarioId.trim()
+        : `custom_${Date.now().toString(36)}`,
+    title: String(obj.title).trim(),
+    language:
+      obj.language === "python" ||
+      obj.language === "typescript" ||
+      obj.language === "java" ||
+      obj.language === "cpp"
+        ? obj.language
+        : "javascript",
+    entrypoint:
+      typeof obj.entrypoint === "string" && obj.entrypoint.trim()
+        ? obj.entrypoint.trim()
+        : "solve",
+    complexityHint:
+      typeof obj.complexityHint === "string" ? obj.complexityHint : "",
+    prompt: String(obj.prompt).trim(),
+    timeLimitMs:
+      typeof obj.timeLimitMs === "number" && obj.timeLimitMs >= 200
+        ? obj.timeLimitMs
+        : 3000,
+    memoryLimitMb:
+      typeof obj.memoryLimitMb === "number" && obj.memoryLimitMb >= 32
+        ? obj.memoryLimitMb
+        : 256,
+    isBenchmark: Boolean(obj.isBenchmark),
+    testCases: (obj.testCases ?? []).map((tc, idx) => ({
+      id:
+        typeof tc.id === "string" && tc.id.trim()
+          ? tc.id.trim()
+          : `tc_${idx + 1}`,
+      input: String(tc.input),
+      expectedOutput: String(tc.expectedOutput),
+      isEdgeCase: Boolean(tc.isEdgeCase),
+      source:
+        tc.source === "generated" || tc.source === "adversarial"
+          ? tc.source
+          : tc.isEdgeCase
+            ? "adversarial"
+            : "provided",
+    })),
+  };
+
   return {
     valid: true,
-    spec: obj as ArenaProblemSpec,
+    spec: normalizedSpec,
     errors: [],
   };
 }
@@ -252,17 +298,25 @@ async function executeSingleRealLeg(params: {
           model_1: leftModelId,
           model_2: rightModelId,
           judgeModel,
+          language: problem.language,
           scenarioId: problem.scenarioId,
           title: problem.title,
-          prompt: problem.prompt,
-          language: problem.language,
+          difficulty: "unknown",
           category: "coding",
+          isBenchmark: problem.isBenchmark,
           timeLimitMs: problem.timeLimitMs,
           memoryLimitMb: problem.memoryLimitMb,
-          isBenchmark: problem.isBenchmark,
-          swapGroupId,
-          positionSwapped,
-          testCases: problem.testCases,
+          entrypoint: problem.entrypoint,
+          prompt: problem.prompt,
+          testCases: problem.testCases.map((tc) => ({
+            id: tc.id,
+            input: tc.input,
+            expectedOutput: tc.expectedOutput,
+            isEdgeCase: Boolean(tc.isEdgeCase),
+            source: tc.source ?? "provided",
+          })),
+          ...(swapGroupId ? { swapGroupId } : {}),
+          ...(typeof positionSwapped === "boolean" ? { positionSwapped } : {}),
         }
       : {
           input: promptText,
@@ -270,6 +324,7 @@ async function executeSingleRealLeg(params: {
           model2: rightModelId,
           mode,
           scenarioId: problem.scenarioId || undefined,
+          title: problem.title?.trim() || undefined,
           category: mode,
           isBenchmark: problem.isBenchmark,
           swapGroupId,
@@ -585,26 +640,36 @@ async function executeSingleRealLeg(params: {
     }
   };
 
+  const processSseFrame = (frame: string) => {
+    if (!frame.trim() || frame.startsWith(":")) return;
+    let eventName = "message";
+    const dataLines: string[] = [];
+    for (const line of frame.split(/\r?\n/)) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    handleEvent(eventName, dataLines.join("\n"));
+  };
+
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      if (buffer.trim()) {
+        processSseFrame(buffer);
+        buffer = "";
+      }
+      break;
+    }
     buffer += decoder.decode(value, { stream: true });
 
-    const frames = buffer.split("\n\n");
+    const frames = buffer.split(/\r?\n\r?\n/);
     buffer = frames.pop() ?? "";
 
     for (const frame of frames) {
-      if (!frame.trim() || frame.startsWith(":")) continue;
-      let eventName = "message";
-      const dataLines: string[] = [];
-      for (const line of frame.split("\n")) {
-        if (line.startsWith("event:")) {
-          eventName = line.slice(6).trim();
-        } else if (line.startsWith("data:")) {
-          dataLines.push(line.slice(5).trim());
-        }
-      }
-      handleEvent(eventName, dataLines.join("\n"));
+      processSseFrame(frame);
     }
   }
 

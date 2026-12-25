@@ -37,6 +37,7 @@ export const codingBattleRequestSchema = z
             sourceUrl: z.string().url().optional(),
             scrapedContext: z.string().optional(),
             language: codingLanguageSchema.default("python"),
+            entrypoint: z.string().min(1).optional(),
             category: z.string().min(1).default("coding"),
             difficulty: problemDifficultySchema.default("unknown"),
             releaseDate: z.string().optional(),

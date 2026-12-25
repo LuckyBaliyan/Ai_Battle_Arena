@@ -162,6 +162,7 @@ export async function loadAndPrepareCodingProblem(
             prompt: statement,
             sourceUrl: parsed.sourceUrl,
             language,
+            entrypoint: parsed.entrypoint?.trim() || "solve",
             difficulty: parsed.difficulty,
             releaseDate: parsed.releaseDate,
             afterModelCutoff: computeAfterCutoff(parsed.releaseDate),

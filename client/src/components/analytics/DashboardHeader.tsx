@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { LogOut, Moon, Sun, User } from "lucide-react";
+import { LogOut, Menu, Moon, Sun, User, X } from "lucide-react";
 import { CodeArenaLogo } from "@/components/shared/CodeArenaLogo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -38,11 +38,12 @@ export function DashboardHeader() {
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
-  // Closes the profile popover when clicking outside or pressing Escape.
+  // Closes the profile popover or mobile nav when clicking outside or pressing Escape.
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !mobileNavOpen) return;
 
     function handlePointerDown(event: MouseEvent) {
       if (
@@ -56,6 +57,7 @@ export function DashboardHeader() {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMenuOpen(false);
+        setMobileNavOpen(false);
       }
     }
 
@@ -65,7 +67,7 @@ export function DashboardHeader() {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, mobileNavOpen]);
 
   // Logs out the current user session, closes the popover, and navigates to the Auth Page.
   async function handleLogout() {
@@ -112,6 +114,22 @@ export function DashboardHeader() {
               );
             })}
           </nav>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+            aria-expanded={mobileNavOpen}
+            aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+            className="rounded-full md:hidden"
+          >
+            {mobileNavOpen ? (
+              <X className="h-4 w-4" />
+            ) : (
+              <Menu className="h-4 w-4" />
+            )}
+          </Button>
 
           <Button
             type="button"
@@ -197,6 +215,44 @@ export function DashboardHeader() {
           )}
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <motion.nav
+            aria-label="Mobile navigation"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="overflow-hidden border-t border-border bg-background md:hidden"
+          >
+            <div className="flex flex-wrap gap-1.5 px-4 py-3">
+              {NAV_ITEMS.map((item) => {
+                const isActive =
+                  (item.label === "Leaderboard" && pathname === "/leaderboard") ||
+                  (item.label === "Arena" && pathname.startsWith("/arena")) ||
+                  (item.label === "Dashboard" && pathname === "/analytics");
+                return (
+                  <Link
+                    key={item.label}
+                    to={item.href}
+                    onClick={() => setMobileNavOpen(false)}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                      isActive
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

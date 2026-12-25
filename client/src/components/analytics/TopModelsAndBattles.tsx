@@ -33,14 +33,15 @@ interface TopModelsAndBattlesProps {
 
 // Extracts a concise problem or scenario label from a battle run document.
 function getRunTitle(run: BattleRunItem): string {
+  const scenarioId = run.runMetadata?.scenarioId ?? "";
   return (
     run.problem?.title ||
     run.codingEvaluation?.problemTitle ||
     run.runMetadata?.problemTitle ||
     run.runMetadata?.title ||
-    run.runMetadata?.scenarioId ||
-    (run.prompt ? run.prompt.slice(0, 36) : null) ||
-    (run.input ? run.input.slice(0, 36) : "Coding Battle")
+    (run.prompt ? run.prompt.replace(/\s+/g, " ").trim().slice(0, 36) : null) ||
+    (run.input ? run.input.replace(/\s+/g, " ").trim().slice(0, 36) : null) ||
+    (scenarioId && !scenarioId.startsWith("custom_") ? scenarioId : "Battle Run")
   );
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Check,
   Copy,
   Plus,
   SlidersHorizontal,
@@ -53,6 +54,48 @@ interface ArenaComposerProps {
   onRunBattle: () => void;
 }
 
+const STANDARD_TOPIC_OPTIONS = [
+  "Architecture",
+  "Distributed Systems",
+  "Database Internals",
+  "Security & Auth",
+  "Performance",
+];
+
+const REASONING_TOPIC_OPTIONS = [
+  "Logic & Proofs",
+  "Algorithm Analysis",
+  "Concurrency",
+  "Probability & Math",
+  "System Trade-offs",
+];
+
+const AI_JSON_PROMPT_TEMPLATE = `Convert the following coding problem into ONLY a valid JSON object matching this exact schema (no markdown fences, no extra text):
+{
+  "scenarioId": "custom_problem_slug",
+  "title": "Problem Title",
+  "language": "javascript",
+  "entrypoint": "solve",
+  "complexityHint": "O(n)",
+  "prompt": "Full problem statement including input/output format and constraints.",
+  "timeLimitMs": 3000,
+  "memoryLimitMb": 256,
+  "isBenchmark": false,
+  "testCases": [
+    {
+      "id": "tc_1",
+      "input": "exact input string (use \\n for multi-line Codeforces stdin, or JSON/named args like nums = [1,2], target = 3)",
+      "expectedOutput": "exact expected output string",
+      "isEdgeCase": false,
+      "source": "provided"
+    }
+  ]
+}
+Include all sample test cases plus 2 edge cases (with "isEdgeCase": true, "source": "adversarial").
+
+Problem:
+<PASTE PROBLEM HERE>`;
+
 // Renders the unified Battle Composer card matching the Coding composer reference and supporting Standard/Reasoning.
 export function ArenaComposer({
   mode,
@@ -83,7 +126,9 @@ export function ArenaComposer({
     JSON.stringify(problem, null, 2)
   );
   const [jsonErrors, setJsonErrors] = useState<string[]>([]);
+  const [promptCopied, setPromptCopied] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
+  const textPromptRef = useRef<HTMLTextAreaElement>(null);
 
   const modelAName = resolveModelName(modelAId, catalog);
   const modelBName = resolveModelName(modelBId, catalog);
@@ -121,6 +166,17 @@ export function ArenaComposer({
     };
   }, [settingsOpen]);
 
+  // Copies the AI JSON prompt template to clipboard so users can convert complex problems with an external AI.
+  async function handleCopyAiPrompt() {
+    try {
+      await navigator.clipboard.writeText(AI_JSON_PROMPT_TEMPLATE);
+      setPromptCopied(true);
+      window.setTimeout(() => setPromptCopied(false), 2000);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
+
   // Synchronizes problem changes into both parent state and the Raw JSON editor.
   function syncProblem(next: ArenaProblemSpec) {
     onChangeProblem(next);
@@ -132,6 +188,40 @@ export function ArenaComposer({
   function handleSelectPreset(preset: ArenaProblemSpec) {
     syncProblem({ ...preset });
     onChangePromptText(preset.prompt);
+    onChangeIsBenchmark(preset.isBenchmark);
+  }
+
+  // Switches to an editable custom problem template and opens the Form builder.
+  function handleSelectCustomProblem() {
+    const isAlreadyCustom = !ARENA_PRESETS.some(
+      (p) => p.scenarioId === problem.scenarioId
+    );
+    if (!isAlreadyCustom) {
+      const customProblem: ArenaProblemSpec = {
+        scenarioId: `custom_${Date.now().toString(36)}`,
+        title: "",
+        language: problem.language,
+        entrypoint: "solve",
+        complexityHint: "",
+        prompt: "",
+        timeLimitMs: problem.timeLimitMs,
+        memoryLimitMb: problem.memoryLimitMb,
+        isBenchmark: false,
+        testCases: [
+          {
+            id: `tc_${Date.now().toString(36)}`,
+            input: "",
+            expectedOutput: "",
+            isEdgeCase: false,
+            source: "provided",
+          },
+        ],
+      };
+      syncProblem(customProblem);
+      onChangePromptText("");
+      onChangeIsBenchmark(false);
+    }
+    setActiveTab("form");
   }
 
   // Appends a new test case row and marks custom edits non-benchmark.
@@ -197,7 +287,7 @@ export function ArenaComposer({
   }
 
   return (
-    <section className="editorial-reveal mx-auto w-full max-w-[920px] rounded-2xl border border-border bg-card">
+    <section className="editorial-reveal w-full rounded-2xl border border-border bg-card">
       {/* Top Bar: Model A vs Model B + Swap + Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -274,7 +364,13 @@ export function ArenaComposer({
                 type="button"
                 role="tab"
                 aria-selected={activeTab === key}
-                onClick={() => setActiveTab(key)}
+                onClick={() => {
+                  if (key === "json") {
+                    setRawJsonDraft(JSON.stringify(problem, null, 2));
+                    setJsonErrors([]);
+                  }
+                  setActiveTab(key);
+                }}
                 className={`cursor-pointer border-b-2 pb-1 font-medium transition-colors ${
                   activeTab === key
                     ? "border-foreground text-foreground"
@@ -302,7 +398,7 @@ export function ArenaComposer({
           <>
             {activeTab === "presets" && (
               <>
-                <div className="flex flex-wrap items-center gap-5">
+                <div className="flex flex-wrap items-center gap-2">
                   {ARENA_PRESETS.map((preset) => {
                     const isSelected = problem.scenarioId === preset.scenarioId;
                     return (
@@ -310,17 +406,47 @@ export function ArenaComposer({
                         key={preset.scenarioId}
                         type="button"
                         onClick={() => handleSelectPreset(preset)}
-                        className={`cursor-pointer text-xs transition-colors ${
+                        className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                           isSelected
-                            ? "font-semibold text-foreground"
-                            : "text-muted-foreground hover:text-foreground"
+                            ? "border-foreground/30 bg-muted text-foreground"
+                            : "border-border/70 bg-card/50 text-muted-foreground hover:border-border hover:text-foreground"
                         }`}
                       >
                         {preset.title}
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={handleSelectCustomProblem}
+                    className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      !ARENA_PRESETS.some(
+                        (p) => p.scenarioId === problem.scenarioId
+                      )
+                        ? "border-primary/45 bg-primary/10 text-primary"
+                        : "border-border/70 bg-card/50 text-muted-foreground hover:border-border hover:text-foreground"
+                    }`}
+                  >
+                    + Custom problem
+                  </button>
                 </div>
+
+                {!ARENA_PRESETS.some(
+                  (p) => p.scenarioId === problem.scenarioId
+                ) && (
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs">
+                    <span className="truncate font-medium text-foreground">
+                      {problem.title || "Custom problem"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("form")}
+                      className="shrink-0 cursor-pointer text-primary hover:underline"
+                    >
+                      Edit in Form
+                    </button>
+                  </div>
+                )}
 
                 <p className="text-sm leading-relaxed text-foreground/90">
                   {problem.prompt}
@@ -374,6 +500,23 @@ export function ArenaComposer({
 
             {activeTab === "form" && (
               <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
+                  <span>
+                    Complex multi-input Codeforces or LeetCode problem? Ask your AI to format it as JSON and paste it in the{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRawJsonDraft(JSON.stringify(problem, null, 2));
+                        setJsonErrors([]);
+                        setActiveTab("json");
+                      }}
+                      className="cursor-pointer font-medium text-primary hover:underline"
+                    >
+                      JSON tab
+                    </button>
+                    .
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
                     <label className="mb-1 block text-[11px] text-muted-foreground">
@@ -540,7 +683,34 @@ export function ArenaComposer({
             )}
 
             {activeTab === "json" && (
-              <div className="space-y-2">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/30 px-3.5 py-2.5 text-xs">
+                  <div className="space-y-0.5">
+                    <p className="font-medium text-foreground">
+                      Generate JSON with your AI assistant
+                    </p>
+                    <p className="text-muted-foreground">
+                      For multi-input Codeforces or LeetCode problems, copy this prompt to any AI with your question and paste the returned JSON below.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyAiPrompt}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                  >
+                    {promptCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        <span>Copied prompt</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span>Copy AI prompt</span>
+                      </>
+                    )}
+                  </button>
+                </div>
                 {jsonErrors.length > 0 && (
                   <p className="text-xs text-destructive">
                     {jsonErrors.join(" · ")}
@@ -564,33 +734,139 @@ export function ArenaComposer({
         ) : (
           /* Standard / Reasoning Prompt Composer */
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-4">
-              {(mode === "reasoning"
-                ? REASONING_PROMPTS
-                : STANDARD_PROMPTS
-              ).map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => {
-                    onChangePromptText(preset.prompt);
-                    syncProblem({ ...problem, scenarioId: preset.id });
-                  }}
-                  className={`cursor-pointer text-xs transition-colors ${
-                    promptText === preset.prompt
-                      ? "font-semibold text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {preset.title}
-                </button>
-              ))}
-            </div>
+            {(() => {
+              const modePresets =
+                mode === "reasoning" ? REASONING_PROMPTS : STANDARD_PROMPTS;
+              const topicOptions =
+                mode === "reasoning"
+                  ? REASONING_TOPIC_OPTIONS
+                  : STANDARD_TOPIC_OPTIONS;
+              const isCustomPrompt = !modePresets.some(
+                (p) => p.prompt === promptText
+              );
+              return (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {modePresets.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          onChangePromptText(preset.prompt);
+                          syncProblem({
+                            ...problem,
+                            scenarioId: preset.id,
+                            title: preset.title,
+                            prompt: preset.prompt,
+                            isBenchmark: true,
+                          });
+                          onChangeIsBenchmark(true);
+                        }}
+                        className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                          promptText === preset.prompt
+                            ? "border-foreground/30 bg-muted text-foreground"
+                            : "border-border/70 bg-card/50 text-muted-foreground hover:border-border hover:text-foreground"
+                        }`}
+                      >
+                        {preset.title}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isCustomPrompt) {
+                          onChangePromptText("");
+                        }
+                        syncProblem({
+                          ...problem,
+                          scenarioId: `custom_${Date.now().toString(36)}`,
+                          title: isCustomPrompt ? problem.title : "",
+                          prompt: isCustomPrompt ? promptText : "",
+                          isBenchmark: false,
+                        });
+                        onChangeIsBenchmark(false);
+                        textPromptRef.current?.focus();
+                      }}
+                      className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        isCustomPrompt
+                          ? "border-primary/45 bg-primary/10 text-primary"
+                          : "border-border/70 bg-card/50 text-muted-foreground hover:border-border hover:text-foreground"
+                      }`}
+                    >
+                      + Custom prompt
+                    </button>
+                  </div>
+
+                  {/* Scenario / Problem Title + Quick Topic Capsules */}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-[11px] font-medium text-muted-foreground">
+                        Scenario title
+                      </label>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {topicOptions.map((topic) => {
+                          const activeTopic = problem.title === topic;
+                          return (
+                            <button
+                              key={topic}
+                              type="button"
+                              onClick={() => {
+                                syncProblem({
+                                  ...problem,
+                                  title: topic,
+                                  isBenchmark: false,
+                                });
+                                onChangeIsBenchmark(false);
+                              }}
+                              className={`inline-flex cursor-pointer items-center rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                                activeTopic
+                                  ? "border-foreground/30 bg-muted text-foreground"
+                                  : "border-border/60 bg-card/40 text-muted-foreground hover:border-border hover:text-foreground"
+                              }`}
+                            >
+                              {topic}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <Input
+                      value={problem.title}
+                      onChange={(e) => {
+                        syncProblem({
+                          ...problem,
+                          title: e.target.value,
+                          isBenchmark: false,
+                        });
+                        onChangeIsBenchmark(false);
+                      }}
+                      placeholder={`Enter a ${mode} scenario title or pick a topic above...`}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                </>
+              );
+            })()}
 
             <textarea
+              ref={textPromptRef}
               rows={4}
               value={promptText}
-              onChange={(e) => onChangePromptText(e.target.value)}
+              onChange={(e) => {
+                const nextText = e.target.value;
+                onChangePromptText(nextText);
+                const modePresets =
+                  mode === "reasoning" ? REASONING_PROMPTS : STANDARD_PROMPTS;
+                const matched = modePresets.find((p) => p.prompt === nextText);
+                if (!matched && problem.isBenchmark) {
+                  syncProblem({
+                    ...problem,
+                    scenarioId: `custom_${Date.now().toString(36)}`,
+                    isBenchmark: false,
+                  });
+                  onChangeIsBenchmark(false);
+                }
+              }}
               placeholder={`Enter a ${mode} prompt...`}
               className="w-full rounded-xl border border-border bg-background p-3 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/70 focus-visible:border-foreground/35 focus-visible:outline-none"
             />

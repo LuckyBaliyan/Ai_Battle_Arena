@@ -18,6 +18,7 @@ import {
 } from "../../models/types/coding.types.js";
 import { codingJudgeSchema, extractCodeFromResponse } from "../../models/coding/coding.schema.js";
 import { loadAndPrepareCodingProblem } from "../coding/problemLoader.service.js";
+import { normalizeStdinInput } from "../coding/inputNormalizer.service.js";
 import { runSandboxForSolver } from "../coding/sandBoxRunner.service.js";
 
 export type CodingGraphEvent = {
@@ -183,6 +184,11 @@ function extractExecutableCode(
 }
 
 function buildCodingSolverPrompt(problem: PreparedCodingProblem): string {
+      const sampleCase = problem.testCases[0];
+      const normalizedSampleInput = sampleCase
+            ? normalizeStdinInput(sampleCase.input)
+            : "";
+
       return [
             `Solve the following ${problem.language} programming problem cleanly and efficiently.`,
             `Time limit: ${problem.timeLimitMs}ms | Memory limit: ${problem.memoryLimitMb}MB`,
@@ -190,6 +196,12 @@ function buildCodingSolverPrompt(problem: PreparedCodingProblem): string {
             "",
             `Problem: ${problem.title}`,
             problem.prompt,
+            ...(normalizedSampleInput
+                  ? [
+                          "",
+                          `Sample runner stdin format (one test case per execution):\n${normalizedSampleInput}`,
+                    ]
+                  : []),
       ].join("\n");
 }
 
@@ -280,10 +292,14 @@ async function runSolverBranch(
       });
 
       const start = performance.now();
+      const fnName = problem.entrypoint || "solve";
       const ioInstructions = [
             "Input/Output Rules:",
-            "- Read ALL of standard input (stdin) at once and split by whitespace (e.g., trim().split(/\\s+/)). Do NOT assume values are on separate lines or rely on readline line counts.",
-            "- Print ONLY the exact required output to stdout with no extra labels or debugging logs.",
+            "- Each test case is executed in its own run.",
+            "- For JavaScript, read ALL of stdin synchronously using `require('fs').readFileSync(0, 'utf8')` (do NOT use `readline` / `rl.on('line')`). For Python, use `sys.stdin.read()`.",
+            "- Alternatively, you may define a top-level function named `" + fnName + "(...)` that returns the answer directly.",
+            "- If the problem statement mentions `t` test cases, ONLY read `t` if the sample runner stdin format above includes `t` as its first value; otherwise process a single test case.",
+            "- Print ONLY the exact required output to stdout (or return it from `" + fnName + "`) with no extra labels or debugging logs.",
             "- Provide runnable code inside a fenced code block, never pseudocode.",
       ].join("\n");
 

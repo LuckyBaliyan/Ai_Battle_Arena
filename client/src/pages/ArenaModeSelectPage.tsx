@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import gsap from "gsap";
-import { Pause, Play } from "lucide-react";
+import { ArrowUpRight, Pause, Play } from "lucide-react";
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
 import { RecentRunsDrawer } from "@/components/arena/RecentRunsDrawer";
 import { BorderBeam } from "@/components/shared/BorderBeam";
@@ -131,7 +131,7 @@ export function ArenaModeSelectPage() {
   return (
     <div
       ref={pageRef}
-      className="relative flex min-h-screen flex-col overflow-x-hidden bg-background text-foreground"
+      className="relative flex min-h-screen flex-col overflow-x-clip bg-background text-foreground"
     >
       <DashboardHeader />
 
@@ -148,14 +148,23 @@ export function ArenaModeSelectPage() {
             Choose a battle
           </h1>
 
-          <button
-            ref={recentTriggerRef}
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Recent runs
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              ref={recentTriggerRef}
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Recent runs
+            </button>
+            <Link
+              to="/arena/vault"
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              Battle Vault
+              <ArrowUpRight className="h-3 w-3 text-muted-foreground" />
+            </Link>
+          </div>
         </div>
 
         {/* 40% / 60% Split with generous gap */}

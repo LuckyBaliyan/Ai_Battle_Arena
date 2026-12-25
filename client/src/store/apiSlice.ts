@@ -115,6 +115,14 @@ export const apiSlice = createApi({
     >({
       query: (id) => `/runs/${id}`,
     }),
+    // Deletes a single BattleRun document by ID and invalidates cached runs and analytics.
+    deleteBattleRun: builder.mutation<{ success: boolean; message?: string; id: string }, string>({
+      query: (id) => ({
+        url: `/runs/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Runs", "Analytics"],
+    }),
   }),
 });
 
@@ -127,4 +135,5 @@ export const {
   useGetRunsAnalyticsQuery,
   useGetRecentRunsQuery,
   useLazyGetBattleRunByIdQuery,
+  useDeleteBattleRunMutation,
 } = apiSlice;

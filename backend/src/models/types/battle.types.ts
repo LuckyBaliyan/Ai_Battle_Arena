@@ -7,6 +7,7 @@ export type BattleRunStatus = "streaming" | "completed" | "failed";
 export interface RunMetadata {
       mode: BattleMode;
       scenarioId: string;
+      title?: string;
       category: string;
       isBenchmark: boolean;
       swapGroupId?: string;

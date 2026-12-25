@@ -24,6 +24,11 @@ export function buildAugmentedTestCases(
             return cases;
       }
 
+      // Only synthesize extra edge cases when a trusted oracle can compute their expected outputs.
+      if (!problem.referenceSolution?.trim()) {
+            return cases;
+      }
+
       const fallbackInput =
             problem.language === "python" || problem.language === "javascript"
                   ? "[]\n0"

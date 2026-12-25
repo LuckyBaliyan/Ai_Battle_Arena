@@ -39,6 +39,7 @@ export interface CodingProblemInput {
       sourceUrl?: string;
       scrapedContext?: string; // Optional scraped problem page / issue text for leak & cutoff checks
       language: CodingLanguage;
+      entrypoint?: string;
       category?: string; // e.g., "algorithms", "bug_fix", "implementation"
       difficulty?: ProblemDifficulty;
       releaseDate?: string; // ISO date string (LiveCodeBench / SWE-Bench+ cutoff tracking)
@@ -58,6 +59,7 @@ export interface PreparedCodingProblem {
       prompt: string;
       sourceUrl?: string;
       language: CodingLanguage;
+      entrypoint?: string;
       difficulty: ProblemDifficulty;
       releaseDate?: string;
       afterModelCutoff?: boolean;

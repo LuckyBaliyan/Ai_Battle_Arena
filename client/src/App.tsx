@@ -6,6 +6,7 @@ import { AnalyticsDashboardPage } from "@/pages/AnalyticsDashboardPage";
 import { ArenaModeSelectPage } from "@/pages/ArenaModeSelectPage";
 import { ArenaPage } from "@/pages/ArenaPage";
 import { AuthPage } from "@/pages/AuthPage";
+import { BattleVaultPage } from "@/pages/BattleVaultPage";
 import { LeaderboardPage } from "@/pages/LeaderboardPage";
 import { useGetMeQuery } from "@/store/apiSlice";
 import { clearUser, setUser } from "@/store/authSlice";
@@ -92,6 +93,20 @@ export function App() {
               </div>
             ) : user ? (
               <ArenaModeSelectPage />
+            ) : (
+              <Navigate to="/auth" replace />
+            )
+          }
+        />
+        <Route
+          path="/arena/vault"
+          element={
+            !authChecked ? (
+              <div className="flex min-h-screen items-center justify-center bg-background text-xs text-muted-foreground">
+                Loading session...
+              </div>
+            ) : user ? (
+              <BattleVaultPage />
             ) : (
               <Navigate to="/auth" replace />
             )

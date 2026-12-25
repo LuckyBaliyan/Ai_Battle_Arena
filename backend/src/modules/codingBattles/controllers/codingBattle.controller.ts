@@ -205,6 +205,10 @@ export async function streamCodingBattle(req: Request, res: Response) {
                         isBenchmark: normalizedProblem.isBenchmark,
                   },
             });
+            sendSseEvent(sseRes, "coding_battle_error", {
+                  runId,
+                  error: message,
+            });
       } finally {
             clearInterval(heartbeat);
             if (!sseRes.writableEnded && !sseRes.destroyed) {
