@@ -821,6 +821,7 @@ export function ArenaPage() {
                       ? session.leg2
                       : session.leg1
                   }
+                  testCases={problem.testCases}
                   onJumpToLine={(side, line) =>
                     setHighlightedLine({ side, line })
                   }

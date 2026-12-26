@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { ArenaLegResult, ArenaMode } from "@/types/arena.types";
+import type { ArenaLegResult, ArenaMode, ArenaTestCase } from "@/types/arena.types";
 
 interface JudgeVerdictProps {
   mode: ArenaMode;
   leg: ArenaLegResult;
+  testCases?: ArenaTestCase[];
   onJumpToLine?: (side: "left" | "right", lineNumber: number) => void;
 }
 
@@ -17,14 +18,28 @@ function extractLineNumber(text: string): number | null {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-// Renders the Judge's verdict section, optional criterion bars, model reasoning, and failed test inspector.
-export function JudgeVerdict({ mode, leg, onJumpToLine }: JudgeVerdictProps) {
-  const [expandedSide, setExpandedSide] = useState<"left" | "right" | null>(
-    null
-  );
+// Renders the Judge's verdict section, optional criterion bars, model reasoning, and test case inspector.
+export function JudgeVerdict({
+  mode,
+  leg,
+  testCases,
+  onJumpToLine,
+}: JudgeVerdictProps) {
+  const [expandedSides, setExpandedSides] = useState<{
+    left: boolean;
+    right: boolean;
+  }>({ left: false, right: false });
 
-  const leftFailed = leg.leftModel.caseResults.filter((c) => !c.passed);
-  const rightFailed = leg.rightModel.caseResults.filter((c) => !c.passed);
+  const expectedByCaseId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const tc of testCases ?? []) {
+      map.set(tc.id, tc.expectedOutput);
+    }
+    return map;
+  }, [testCases]);
+
+  const leftCases = leg.leftModel.caseResults;
+  const rightCases = leg.rightModel.caseResults;
 
   const leftLine = extractLineNumber(leg.leftModel.reasoningText);
   const rightLine = extractLineNumber(leg.rightModel.reasoningText);
@@ -33,7 +48,9 @@ export function JudgeVerdict({ mode, leg, onJumpToLine }: JudgeVerdictProps) {
     !leg.verdict &&
     leg.criteria.length === 0 &&
     !leg.leftModel.reasoningText &&
-    !leg.rightModel.reasoningText
+    !leg.rightModel.reasoningText &&
+    leftCases.length === 0 &&
+    rightCases.length === 0
   ) {
     return null;
   }
@@ -117,106 +134,161 @@ export function JudgeVerdict({ mode, leg, onJumpToLine }: JudgeVerdictProps) {
         </div>
       )}
 
-      {/* Two-Column Per-Model Reasoning & Failed Test Links (Hidden if no reasoning or failures exist) */}
+      {/* Two-Column Per-Model Reasoning & Sandbox Test Inspector */}
       {(leg.leftModel.reasoningText ||
         leg.rightModel.reasoningText ||
-        leftFailed.length > 0 ||
-        rightFailed.length > 0) && (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:divide-x md:divide-border/70">
+        leftCases.length > 0 ||
+        rightCases.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-flow-col md:grid-cols-2 md:grid-rows-[auto_auto]">
           {[
             {
               side: "left" as const,
               model: leg.leftModel,
-              failed: leftFailed,
+              cases: leftCases,
               lineRef: leftLine,
             },
             {
               side: "right" as const,
               model: leg.rightModel,
-              failed: rightFailed,
+              cases: rightCases,
               lineRef: rightLine,
             },
-          ].map(({ side, model, failed, lineRef }, idx) => (
-            <div
-              key={side}
-              className={`space-y-3 ${idx === 1 ? "md:pl-6" : ""}`}
-            >
-              <h4 className="font-heading text-sm font-bold text-foreground">
-                {model.modelName}
-              </h4>
+          ].map(({ side, model, cases, lineRef }, idx) => {
+            const passedCount = cases.filter((c) => c.passed).length;
+            const failedCount = cases.length - passedCount;
+            const allPassed = cases.length > 0 && failedCount === 0;
+            const colClass =
+              idx === 1
+                ? "md:border-l md:border-border/70 md:pl-6"
+                : "md:pr-6";
 
-              {model.reasoningText && (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {model.reasoningText}
-                </p>
-              )}
+            return (
+              <Fragment key={side}>
+                <div className={`space-y-3 ${idx === 1 ? "mt-6 md:mt-0" : ""} ${colClass}`}>
+                  <h4 className="font-heading text-sm font-bold text-foreground">
+                    {model.modelName}
+                  </h4>
 
-              {(failed.length > 0 || lineRef !== null) && (
-                <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-                  {mode === "coding" && failed.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedSide((prev) => (prev === side ? null : side))
-                      }
-                      className="inline-flex cursor-pointer items-center gap-1 font-medium text-destructive hover:underline"
-                    >
-                      <span>
-                        View failed test{failed.length > 1 ? "s" : ""} (
-                        {failed.length})
-                      </span>
-                      {expandedSide === side ? (
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  )}
-
-                  {lineRef !== null && onJumpToLine && (
-                    <button
-                      type="button"
-                      onClick={() => onJumpToLine(side, lineRef)}
-                      className="cursor-pointer font-mono text-[11px] text-primary hover:underline"
-                    >
-                      Line {lineRef}
-                    </button>
+                  {model.reasoningText && (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {model.reasoningText}
+                    </p>
                   )}
                 </div>
-              )}
 
-              {expandedSide === side && failed.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
-                  {failed.map((fc) => (
-                    <div
-                      key={fc.testCaseId}
-                      className="flex flex-col gap-1 border-b border-border/60 pb-2 last:border-0 last:pb-0"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[11px] font-semibold text-foreground">
-                          {fc.testCaseId}
-                          {fc.isEdgeCase ? " (Edge)" : ""}
-                        </span>
-                        <Badge variant="destructive" className="text-[10px]">
-                          {fc.status}
-                        </Badge>
-                      </div>
-                      {fc.errorMessage && (
-                        <p className="font-mono text-[11px] text-destructive">
-                          {fc.errorMessage}
-                        </p>
+                <div className={`space-y-3 pt-3 ${colClass}`}>
+                  {(cases.length > 0 || lineRef !== null) && (
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      {mode === "coding" && cases.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedSides((prev) => ({
+                              ...prev,
+                              [side]: !prev[side],
+                            }))
+                          }
+                          className={`inline-flex cursor-pointer items-center gap-1 font-medium hover:underline ${
+                            allPassed
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          <span className="tabular-nums">
+                            {allPassed
+                              ? `View test cases (${passedCount}/${cases.length} passed)`
+                              : `View test cases (${passedCount}/${cases.length} passed · ${failedCount} failed)`}
+                          </span>
+                          {expandedSides[side] ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       )}
-                      {fc.actualOutput !== undefined && (
-                        <p className="font-mono text-[11px] text-muted-foreground">
-                          Output: {fc.actualOutput || "empty"}
-                        </p>
+
+                      {lineRef !== null && onJumpToLine && (
+                        <button
+                          type="button"
+                          onClick={() => onJumpToLine(side, lineRef)}
+                          className="cursor-pointer font-mono text-[11px] text-primary hover:underline"
+                        >
+                          Line {lineRef}
+                        </button>
                       )}
                     </div>
-                  ))}
+                  )}
+
+                  {expandedSides[side] && cases.length > 0 && (
+                    <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
+                      {cases.map((tc) => {
+                        const expectedVal = expectedByCaseId.get(tc.testCaseId);
+                        return (
+                          <div
+                            key={tc.testCaseId}
+                            className="flex flex-col gap-1 border-b border-border/60 pb-2 last:border-0 last:pb-0"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-[11px] font-semibold text-foreground">
+                                {tc.testCaseId}
+                                {tc.isEdgeCase ? " (Edge)" : ""}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                {Number.isFinite(tc.runtimeMs) && (
+                                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                                    {tc.runtimeMs}ms
+                                  </span>
+                                )}
+                                {tc.passed ? (
+                                  <Badge className="border border-emerald-500/35 bg-emerald-500/15 text-[10px] text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400">
+                                    PASS
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="destructive" className="text-[10px]">
+                                    {tc.status}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            {tc.errorMessage && (
+                              <p className="font-mono text-[11px] text-destructive">
+                                {tc.errorMessage}
+                              </p>
+                            )}
+                            <div className="grid grid-cols-1 gap-1 font-mono text-[11px] sm:grid-cols-2">
+                              {expectedVal !== undefined && (
+                                <p className="truncate text-muted-foreground" title={expectedVal}>
+                                  Expected:{" "}
+                                  <span className="text-foreground">
+                                    {expectedVal || "empty"}
+                                  </span>
+                                </p>
+                              )}
+                              <p
+                                className="truncate text-muted-foreground"
+                                title={tc.actualOutput ?? ""}
+                              >
+                                Actual:{" "}
+                                <span
+                                  className={
+                                    tc.passed
+                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      : "text-foreground"
+                                  }
+                                >
+                                  {tc.actualOutput || "empty"}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
+              </Fragment>
+            );
+          })}
         </div>
       )}
     </section>
