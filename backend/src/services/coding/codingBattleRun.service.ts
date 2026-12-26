@@ -22,11 +22,19 @@ export async function createInitialCodingBattleRun(params: {
       swapGroupId?: string;
       positionSwapped?: boolean;
       language?: string;
+      entrypoint?: string;
       title?: string;
       sourceUrl?: string;
       difficulty?: string;
       timeLimitMs?: number;
       memoryLimitMb?: number;
+      testCases?: Array<{
+            id?: string;
+            input?: string;
+            expectedOutput?: string;
+            isEdgeCase?: boolean;
+            source?: string;
+      }>;
 }) {
       const normalizedUserId = toObjectIdOrNull(params.userId);
 
@@ -54,10 +62,12 @@ export async function createInitialCodingBattleRun(params: {
                               scenarioId: params.scenarioId ?? "",
                               title: params.title || params.scenarioId || "Coding Task",
                               language: params.language ?? "javascript",
+                              entrypoint: params.entrypoint ?? "solve",
                               difficulty: params.difficulty ?? "unknown",
                               sourceUrl: params.sourceUrl ?? "",
                               timeLimitMs: params.timeLimitMs ?? 2000,
                               memoryLimitMb: params.memoryLimitMb ?? 256,
+                              testCases: Array.isArray(params.testCases) ? params.testCases : [],
                         },
                         solutions: {
                               solution_1: "",
@@ -90,10 +100,18 @@ export async function finalizeCodingBattleRun(params: {
       problemMeta?: {
             title?: string;
             language?: string;
+            entrypoint?: string;
             difficulty?: string;
             sourceUrl?: string;
             timeLimitMs?: number;
             memoryLimitMb?: number;
+            testCases?: Array<{
+                  id?: string;
+                  input?: string;
+                  expectedOutput?: string;
+                  isEdgeCase?: boolean;
+                  source?: string;
+            }>;
       };
 }) {
       const { runId, payload, problemMeta } = params;
@@ -119,10 +137,14 @@ export async function finalizeCodingBattleRun(params: {
                                     payload.runMetadata.scenarioId ||
                                     "Coding Task",
                               language: problemMeta?.language ?? "javascript",
+                              entrypoint: problemMeta?.entrypoint ?? "solve",
                               difficulty: problemMeta?.difficulty ?? "unknown",
                               sourceUrl: problemMeta?.sourceUrl ?? "",
                               timeLimitMs: problemMeta?.timeLimitMs ?? 2000,
                               memoryLimitMb: problemMeta?.memoryLimitMb ?? 256,
+                              testCases: Array.isArray(problemMeta?.testCases)
+                                    ? problemMeta.testCases
+                                    : [],
                         },
                         solutions: payload.solutions,
                         codingEval: payload.codingEval,

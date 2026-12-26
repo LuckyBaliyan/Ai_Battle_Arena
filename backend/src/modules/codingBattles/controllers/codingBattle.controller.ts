@@ -94,11 +94,15 @@ export async function streamCodingBattle(req: Request, res: Response) {
                   swapGroupId: normalizedProblem.swapGroupId,
                   positionSwapped: normalizedProblem.positionSwapped,
                   language: normalizedLanguage,
+                  entrypoint: normalizedProblem.entrypoint,
                   title: normalizedProblem.title,
                   sourceUrl: normalizedProblem.sourceUrl,
                   difficulty: normalizedProblem.difficulty,
                   timeLimitMs: normalizedProblem.timeLimitMs,
                   memoryLimitMb: normalizedProblem.memoryLimitMb,
+                  testCases: Array.isArray(normalizedProblem.testCases)
+                        ? normalizedProblem.testCases
+                        : [],
             });
 
             if (clientAborted) {
@@ -157,10 +161,14 @@ export async function streamCodingBattle(req: Request, res: Response) {
                   problemMeta: {
                         title: normalizedProblem.title,
                         language: normalizedLanguage,
+                        entrypoint: normalizedProblem.entrypoint,
                         difficulty: normalizedProblem.difficulty,
                         sourceUrl: normalizedProblem.sourceUrl,
                         timeLimitMs: normalizedProblem.timeLimitMs,
                         memoryLimitMb: normalizedProblem.memoryLimitMb,
+                        testCases: Array.isArray(normalizedProblem.testCases)
+                              ? normalizedProblem.testCases
+                              : [],
                   },
             });
 

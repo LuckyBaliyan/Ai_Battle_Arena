@@ -180,15 +180,28 @@ const CodingEvalSchema = new Schema<CodingEvaluation>(
       { _id: false }
 );
 
+const CodingProblemTestCaseSchema = new Schema(
+      {
+            id: { type: String, default: "" },
+            input: { type: String, default: "" },
+            expectedOutput: { type: String, default: "" },
+            isEdgeCase: { type: Boolean, default: false },
+            source: { type: String, default: "provided" },
+      },
+      { _id: false }
+);
+
 const CodingProblemSummarySchema = new Schema(
       {
             scenarioId: { type: String, default: "" },
             title: { type: String, default: "" },
             language: { type: String, default: "javascript" },
+            entrypoint: { type: String, default: "solve" },
             difficulty: { type: String, default: "unknown" },
             sourceUrl: { type: String, default: "" },
             timeLimitMs: { type: Number, default: 2000 },
             memoryLimitMb: { type: Number, default: 256 },
+            testCases: { type: [CodingProblemTestCaseSchema], default: [] },
       },
       { _id: false }
 );

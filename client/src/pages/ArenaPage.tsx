@@ -318,7 +318,25 @@ function buildProblemFromRunDoc(
       ? savedPrompt.replace(/\s+/g, " ").trim().slice(0, 64)
       : "Custom battle");
 
+  const savedTestCases =
+    Array.isArray(doc.problem?.testCases) && doc.problem.testCases.length > 0
+      ? doc.problem.testCases.map((tc: Record<string, any>, idx: number) => ({
+          id: String(tc.id || `tc_${idx + 1}`),
+          input: typeof tc.input === "string" ? tc.input : String(tc.input ?? ""),
+          expectedOutput:
+            typeof tc.expectedOutput === "string"
+              ? tc.expectedOutput
+              : String(tc.expectedOutput ?? ""),
+          isEdgeCase: Boolean(tc.isEdgeCase),
+          source:
+            tc.source === "generated" || tc.source === "adversarial"
+              ? (tc.source as "generated" | "adversarial")
+              : ("provided" as const),
+        }))
+      : null;
+
   const reconstructedTestCases =
+    savedTestCases ??
     matchedPreset?.testCases ??
     (Array.isArray(doc.codingEval?.sandbox?.solution_1?.caseResults)
       ? doc.codingEval.sandbox.solution_1.caseResults.map(
@@ -335,12 +353,12 @@ function buildProblemFromRunDoc(
   const hydratedProblem: ArenaProblemSpec = {
     scenarioId,
     title: rawTitle,
-    language: matchedPreset?.language ?? "javascript",
-    entrypoint: matchedPreset?.entrypoint ?? "solve",
+    language: doc.problem?.language ?? matchedPreset?.language ?? "javascript",
+    entrypoint: doc.problem?.entrypoint ?? matchedPreset?.entrypoint ?? "solve",
     complexityHint: matchedPreset?.complexityHint ?? "",
     prompt: savedPrompt || matchedPreset?.prompt || "",
-    timeLimitMs: matchedPreset?.timeLimitMs ?? 3000,
-    memoryLimitMb: matchedPreset?.memoryLimitMb ?? 256,
+    timeLimitMs: doc.problem?.timeLimitMs ?? matchedPreset?.timeLimitMs ?? 3000,
+    memoryLimitMb: doc.problem?.memoryLimitMb ?? matchedPreset?.memoryLimitMb ?? 256,
     isBenchmark: Boolean(doc.runMetadata?.isBenchmark),
     testCases: reconstructedTestCases,
   };
