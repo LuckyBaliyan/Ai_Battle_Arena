@@ -137,8 +137,8 @@ export function LeaderboardPage() {
     snapshot.rows.length > 1 ? snapshot.rows[1]?.elo ?? null : null;
   const eloLeadPts =
     topElo?.elo !== null &&
-    topElo?.elo !== undefined &&
-    secondRankElo !== null
+      topElo?.elo !== undefined &&
+      secondRankElo !== null
       ? topElo.elo - secondRankElo
       : null;
 
@@ -172,11 +172,10 @@ export function LeaderboardPage() {
                   role="tab"
                   aria-selected={mode === tab.key}
                   onClick={() => setMode(tab.key)}
-                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    mode === tab.key
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
+                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${mode === tab.key
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -254,11 +253,10 @@ export function LeaderboardPage() {
               <button
                 type="button"
                 onClick={() => setScope("global")}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                  scope === "global"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${scope === "global"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 <Globe className="h-3 w-3" />
                 <span>Global</span>
@@ -266,11 +264,10 @@ export function LeaderboardPage() {
               <button
                 type="button"
                 onClick={() => setScope("user")}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                  scope === "user"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${scope === "user"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 <User className="h-3 w-3" />
                 <span>User</span>
@@ -300,9 +297,8 @@ export function LeaderboardPage() {
               disabled={isAnalyticsFetching}
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  isAnalyticsFetching ? "animate-spin" : ""
-                }`}
+                className={`h-3.5 w-3.5 ${isAnalyticsFetching ? "animate-spin" : ""
+                  }`}
               />
               <span>Retry</span>
             </Button>
@@ -325,11 +321,10 @@ export function LeaderboardPage() {
                 role="tab"
                 aria-selected={entityView === "models"}
                 onClick={() => setEntityView("models")}
-                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                  entityView === "models"
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${entityView === "models"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 Models
               </button>
@@ -338,11 +333,10 @@ export function LeaderboardPage() {
                 role="tab"
                 aria-selected={entityView === "labs"}
                 onClick={() => setEntityView("labs")}
-                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                  entityView === "labs"
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${entityView === "labs"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+                  }`}
               >
                 Labs
               </button>

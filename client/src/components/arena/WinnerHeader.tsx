@@ -8,6 +8,7 @@ interface WinnerHeaderProps {
   activeLegIndex: 1 | 2;
   onSelectLeg: (leg: 1 | 2) => void;
   catalog: LlmCatalogItem[];
+  runStatus?: "running" | "completed" | "cancelled" | "error";
 }
 
 // Renders the winner headline, one-line verdict summary, and Leg 1 / Leg 2 switcher.
@@ -16,11 +17,18 @@ export function WinnerHeader({
   activeLegIndex,
   onSelectLeg,
   catalog,
+  runStatus,
 }: WinnerHeaderProps) {
   const activeLeg =
     activeLegIndex === 2 && session.leg2 ? session.leg2 : session.leg1;
   const winnerId = activeLeg.winnerModelId ?? session.overallWinnerModelId;
   const winnerName = winnerId ? resolveModelName(winnerId, catalog) : null;
+  const isStopped = runStatus === "error" || runStatus === "cancelled";
+  const isEvaluating =
+    !isStopped && activeLeg.status === "running" && !winnerName;
+  const isFailed =
+    !winnerName && (runStatus === "error" || activeLeg.status === "failed");
+  const isCancelled = !winnerName && runStatus === "cancelled";
 
   const swapBadgeLabel =
     session.swapSummary === "won_both"
@@ -33,7 +41,7 @@ export function WinnerHeader({
 
   return (
     <div className="flex flex-col justify-between gap-4 border-b border-border/70 pb-4 sm:flex-row sm:items-end">
-      <div className="space-y-1">
+      <div className="space-y-1.5">
         <div className="flex items-center gap-2.5">
           {winnerName && (
             <ModelProviderBadge
@@ -44,7 +52,15 @@ export function WinnerHeader({
             />
           )}
           <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {winnerName ? `${winnerName} wins` : "Draw / No winner"}
+            {winnerName
+              ? `${winnerName} wins`
+              : isFailed
+                ? "Battle failed"
+                : isCancelled
+                  ? "Battle cancelled"
+                  : isEvaluating
+                    ? "Evaluating models..."
+                    : "Draw / No winner"}
           </h2>
         </div>
 
@@ -56,20 +72,20 @@ export function WinnerHeader({
       </div>
 
       {session.leg2 && (
-        <div className="flex flex-col items-start gap-1 sm:items-end">
+        <div className="flex flex-col items-start gap-1.5 sm:items-end">
           <div
             role="tablist"
             aria-label="Position swap leg"
-            className="flex items-center gap-3 text-xs"
+            className="inline-flex items-center rounded-xl border border-border bg-card p-1 text-xs"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeLegIndex === 1}
               onClick={() => onSelectLeg(1)}
-              className={`cursor-pointer font-medium transition-colors ${
+              className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition-colors ${
                 activeLegIndex === 1
-                  ? "text-foreground underline underline-offset-4"
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -80,9 +96,9 @@ export function WinnerHeader({
               role="tab"
               aria-selected={activeLegIndex === 2}
               onClick={() => onSelectLeg(2)}
-              className={`cursor-pointer font-medium transition-colors ${
+              className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition-colors ${
                 activeLegIndex === 2
-                  ? "text-foreground underline underline-offset-4"
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >

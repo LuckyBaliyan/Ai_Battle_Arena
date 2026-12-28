@@ -50,6 +50,8 @@ export interface ArenaCriterionScore {
 export interface ArenaModelLegSnapshot {
   modelId: string;
   modelName: string;
+  status?: "idle" | "streaming" | "completed" | "error";
+  errorMessage?: string;
   rawText: string;
   codeText: string;
   generationTimeMs: number | null;
@@ -71,7 +73,7 @@ export interface ArenaModelLegSnapshot {
 export interface ArenaLegResult {
   legIndex: 1 | 2;
   runId: string | null;
-  status: "completed" | "failed";
+  status: "running" | "completed" | "failed";
   errorMessage?: string;
   positionSwapped: boolean;
   swapGroupId?: string;

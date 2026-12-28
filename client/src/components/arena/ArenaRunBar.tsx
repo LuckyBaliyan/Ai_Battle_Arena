@@ -1,4 +1,4 @@
-import { RotateCcw, Square } from "lucide-react";
+import { CircleStop, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ArenaMode, ArenaPipelineStages, StageStatus } from "@/types/arena.types";
 
@@ -111,11 +111,11 @@ export function ArenaRunBar({
             <Button
               type="button"
               size="sm"
-              variant="destructive"
+              variant="outline"
               onClick={onCancel}
-              className="h-8 rounded-xl"
+              className="h-8 gap-1.5 rounded-xl border-border bg-background/80 px-3 text-xs font-medium text-foreground transition-all duration-150 hover:border-destructive/45 hover:bg-destructive/10 hover:text-destructive active:scale-[0.97]"
             >
-              <Square className="h-3 w-3" />
+              <CircleStop className="h-3.5 w-3.5 text-destructive" />
               <span>Cancel</span>
             </Button>
           ) : (

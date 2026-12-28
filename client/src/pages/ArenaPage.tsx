@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
+  RotateCcw,
 } from "lucide-react";
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
 import { ArenaComposer } from "@/components/arena/ArenaComposer";
@@ -31,7 +32,7 @@ import {
   realArenaAdapter,
   resolvePositionSwapWinner,
 } from "@/lib/arenaRunService";
-import { resolveModelName } from "@/lib/modelResolver";
+import { resolveModelId, resolveModelName } from "@/lib/modelResolver";
 import {
   useGetLlmsQuery,
   useGetRecentRunsQuery,
@@ -60,8 +61,8 @@ function mapRunDocToLeg(
 ): ArenaLegResult {
   const mode: ArenaMode =
     doc.mode === "standard" || doc.mode === "reasoning" ? doc.mode : "coding";
-  const modelAId = String(doc.model_1 ?? "");
-  const modelBId = String(doc.model_2 ?? "");
+  const modelAId = resolveModelId(String(doc.model_1 ?? ""), catalog);
+  const modelBId = resolveModelId(String(doc.model_2 ?? ""), catalog);
   const modelAName = resolveModelName(modelAId, catalog);
   const modelBName = resolveModelName(modelBId, catalog);
 
@@ -369,6 +370,89 @@ function buildProblemFromRunDoc(
   };
 }
 
+// Marks any currently active pipeline stage as errored when a battle fails mid-run.
+function markActiveStageError(
+  prev: ArenaPipelineStages
+): ArenaPipelineStages {
+  return {
+    prep: prev.prep === "active" ? "error" : prev.prep,
+    generation: prev.generation === "active" ? "error" : prev.generation,
+    sandbox: prev.sandbox === "active" ? "error" : prev.sandbox,
+    judgeAudit: prev.judgeAudit === "active" ? "error" : prev.judgeAudit,
+  };
+}
+
+// Freezes any in-flight legs or streaming panes on error or cancellation so timers and loaders stop immediately.
+function stopInFlightSession(
+  prev: ArenaBattleSession | null,
+  outcome: "failed" | "cancelled",
+  errMsg?: string
+): ArenaBattleSession | null {
+  if (!prev) return null;
+
+  const freezeModel = (
+    model: ArenaLegResult["leftModel"]
+  ): ArenaLegResult["leftModel"] => {
+    if (model.status !== "streaming") return model;
+    return {
+      ...model,
+      status: outcome === "failed" ? "error" : "idle",
+      errorMessage:
+        outcome === "failed"
+          ? model.errorMessage ?? errMsg
+          : model.errorMessage,
+    };
+  };
+
+  const freezeLeg = (leg: ArenaLegResult): ArenaLegResult => ({
+    ...leg,
+    status: leg.status === "running" ? "failed" : leg.status,
+    leftModel: freezeModel(leg.leftModel),
+    rightModel: freezeModel(leg.rightModel),
+  });
+
+  return {
+    ...prev,
+    leg1: freezeLeg(prev.leg1),
+    leg2: prev.leg2 ? freezeLeg(prev.leg2) : undefined,
+  };
+}
+
+// Parses a raw SSE/provider error string into a badge label, clean message, and optional external URL.
+function parseBattleError(raw: string): {
+  badge: string;
+  message: string;
+  actionUrl: string | null;
+} {
+  const urlMatch = raw.match(/https?:\/\/\S+/);
+  const actionUrl = urlMatch ? urlMatch[0].replace(/[.,;)]+$/, "") : null;
+  const message = raw
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/:\s*$/, "")
+    .trim();
+
+  if (/429|rate limit/i.test(raw)) {
+    return {
+      badge: "429 Rate limit",
+      message: message || "Provider rate limit exceeded for this model.",
+      actionUrl,
+    };
+  }
+  if (/timeout|timed out/i.test(raw)) {
+    return {
+      badge: "Timeout",
+      message: message || "Model request timed out before completion.",
+      actionUrl,
+    };
+  }
+  return {
+    badge: "Battle failed",
+    message: message || "Battle execution failed.",
+    actionUrl,
+  };
+}
+
 // Renders the unified /arena/:mode workspace with Composer, live SSE RunBar, and results shell.
 export function ArenaPage() {
   const { mode: rawMode } = useParams<{ mode?: string }>();
@@ -399,14 +483,16 @@ export function ArenaPage() {
   const [positionSwap, setPositionSwap] = useState(false);
   const [isBenchmark, setIsBenchmark] = useState(true);
 
+  const resolvedModelAId = resolveModelId(modelAId, catalog);
+  const resolvedModelBId = resolveModelId(modelBId, catalog);
   const effectiveModelAId =
-    catalog.length > 0 && !catalog.some((m) => m.id === modelAId)
+    catalog.length > 0 && !catalog.some((m) => m.id === resolvedModelAId)
       ? catalog[0].id
-      : modelAId;
+      : resolvedModelAId;
   const effectiveModelBId =
-    catalog.length > 1 && !catalog.some((m) => m.id === modelBId)
+    catalog.length > 1 && !catalog.some((m) => m.id === resolvedModelBId)
       ? catalog[1].id
-      : modelBId;
+      : resolvedModelBId;
 
   const [problem, setProblem] = useState<ArenaProblemSpec>(() => {
     if (rawMode === "standard") {
@@ -475,11 +561,13 @@ export function ArenaPage() {
         const hydrated = buildProblemFromRunDoc(res.data);
         setProblem(hydrated.problem);
         setPromptText(hydrated.promptText);
-        setJudgeModel(mapped.judgeModel);
+        setJudgeModel(
+          resolveModelId(mapped.judgeModel, catalog) || "groq-gpt-oss-120b"
+        );
         setPositionSwap(mapped.positionSwapEnabled);
         setIsBenchmark(hydrated.problem.isBenchmark);
-        setModelAId(mapped.primaryModelId);
-        setModelBId(mapped.secondaryModelId);
+        setModelAId(resolveModelId(mapped.primaryModelId, catalog));
+        setModelBId(resolveModelId(mapped.secondaryModelId, catalog));
         setSession(mapped);
         setViewPhase("run");
         setRunStatus("completed");
@@ -528,6 +616,9 @@ export function ArenaPage() {
         catalog,
         signal: controller.signal,
         onStagesChange: setStages,
+        onSessionUpdate: (partialSession) => {
+          setSession(partialSession);
+        },
       });
       setSession(result);
       setRunStatus("completed");
@@ -535,12 +626,15 @@ export function ArenaPage() {
     } catch (err) {
       if ((err as Error).name === "AbortError") {
         setRunStatus("cancelled");
+        setSession((prev) => stopInFlightSession(prev, "cancelled"));
         return;
       }
+      const message =
+        err instanceof Error ? err.message : "Battle execution failed.";
       setRunStatus("error");
-      setErrorMsg(
-        err instanceof Error ? err.message : "Battle execution failed."
-      );
+      setErrorMsg(message);
+      setStages(markActiveStageError);
+      setSession((prev) => stopInFlightSession(prev, "failed", message));
     } finally {
       abortRef.current = null;
     }
@@ -550,6 +644,7 @@ export function ArenaPage() {
   function handleCancelBattle() {
     abortRef.current?.abort();
     setRunStatus("cancelled");
+    setSession((prev) => stopInFlightSession(prev, "cancelled"));
   }
 
   // Swaps Model A and Model B positions.
@@ -575,11 +670,13 @@ export function ArenaPage() {
         const hydrated = buildProblemFromRunDoc(res.data);
         setProblem(hydrated.problem);
         setPromptText(hydrated.promptText);
-        setJudgeModel(mapped.judgeModel);
+        setJudgeModel(
+          resolveModelId(mapped.judgeModel, catalog) || "groq-gpt-oss-120b"
+        );
         setPositionSwap(mapped.positionSwapEnabled);
         setIsBenchmark(hydrated.problem.isBenchmark);
-        setModelAId(mapped.primaryModelId);
-        setModelBId(mapped.secondaryModelId);
+        setModelAId(resolveModelId(mapped.primaryModelId, catalog));
+        setModelBId(resolveModelId(mapped.secondaryModelId, catalog));
         setSession(mapped);
         setActiveLegIndex(1);
         setRunStatus("completed");
@@ -765,75 +862,132 @@ export function ArenaPage() {
               recentTriggerRef={recentTriggerRef}
             />
 
-            {errorMsg && (
-              <div
-                role="alert"
-                className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive"
-              >
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{errorMsg}</span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleRunBattle}
+            {errorMsg && (() => {
+              const parsed = parseBattleError(errorMsg);
+              return (
+                <div
+                  role="alert"
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card px-5 py-4 sm:flex-row sm:items-center"
                 >
-                  Retry
-                </Button>
-              </div>
-            )}
+                  <div className="flex items-start gap-3.5">
+                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-destructive/25 bg-destructive/10 text-destructive">
+                      <AlertTriangle className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center rounded-md border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-mono text-[10px] font-medium text-destructive">
+                          {parsed.badge}
+                        </span>
+                        <span className="text-xs font-semibold text-foreground">
+                          Execution stopped
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {parsed.message}
+                        {parsed.actionUrl && (
+                          <>
+                            {" "}
+                            <a
+                              href={parsed.actionUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-0.5 font-medium text-primary underline-offset-4 hover:underline"
+                            >
+                              <span>Provider settings</span>
+                              <ArrowUpRight className="h-3 w-3" />
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
 
-            {runStatus === "running" && !session && (
-              <ArenaResponsePanes
-                mode={mode}
-                leg={loadingLegPlaceholder}
-                catalog={catalog}
-                isLoading
-              />
-            )}
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setViewPhase("compose")}
+                      className="cursor-pointer rounded-xl text-xs"
+                    >
+                      Edit setup
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleRunBattle}
+                      className="cursor-pointer gap-1.5 rounded-xl text-xs"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Retry</span>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()}
 
-            {session && (
-              <div className="space-y-6">
-                <WinnerHeader
-                  session={session}
-                  activeLegIndex={activeLegIndex}
-                  onSelectLeg={setActiveLegIndex}
-                  catalog={catalog}
-                />
-
+            {!session &&
+              (runStatus === "running" ||
+                runStatus === "error" ||
+                runStatus === "cancelled") && (
                 <ArenaResponsePanes
                   mode={mode}
-                  leg={
-                    activeLegIndex === 2 && session.leg2
-                      ? session.leg2
-                      : session.leg1
-                  }
+                  leg={loadingLegPlaceholder}
                   catalog={catalog}
-                  highlightedLine={highlightedLine}
+                  isLoading={runStatus === "running"}
+                  runStatus={runStatus}
+                  battleError={errorMsg}
                 />
+              )}
 
-                <JudgeVerdict
-                  mode={mode}
-                  leg={
-                    activeLegIndex === 2 && session.leg2
-                      ? session.leg2
-                      : session.leg1
-                  }
-                  testCases={problem.testCases}
-                  onJumpToLine={(side, line) =>
-                    setHighlightedLine({ side, line })
-                  }
-                />
+            {session && (() => {
+              const activeLeg =
+                activeLegIndex === 2 && session.leg2
+                  ? session.leg2
+                  : session.leg1;
+              const isBattleOrLegCompleted = activeLeg.status === "completed";
 
-                <BattleAnalysis
-                  session={session}
-                  activeLegIndex={activeLegIndex}
-                  catalog={catalog}
-                />
-              </div>
-            )}
+              return (
+                <div className="space-y-6">
+                  <WinnerHeader
+                    session={session}
+                    activeLegIndex={activeLegIndex}
+                    onSelectLeg={setActiveLegIndex}
+                    catalog={catalog}
+                    runStatus={runStatus}
+                  />
+
+                  <ArenaResponsePanes
+                    mode={mode}
+                    leg={activeLeg}
+                    catalog={catalog}
+                    runStatus={runStatus}
+                    battleError={errorMsg}
+                    highlightedLine={highlightedLine}
+                  />
+
+                  {isBattleOrLegCompleted && (
+                    <>
+                      <JudgeVerdict
+                        mode={mode}
+                        leg={activeLeg}
+                        catalog={catalog}
+                        testCases={problem.testCases}
+                        onJumpToLine={(side, line) =>
+                          setHighlightedLine({ side, line })
+                        }
+                      />
+
+                      <BattleAnalysis
+                        session={session}
+                        activeLegIndex={activeLegIndex}
+                        catalog={catalog}
+                      />
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
       </main>

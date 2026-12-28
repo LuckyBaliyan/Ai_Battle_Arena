@@ -20,6 +20,7 @@ export interface RunBattleInput {
   signal: AbortSignal;
   onStagesChange: (stages: ArenaPipelineStages) => void;
   onLegCompleted?: (legIndex: 1 | 2, leg: ArenaLegResult) => void;
+  onSessionUpdate?: (session: ArenaBattleSession) => void;
 }
 
 // Safely formats a nullable 0..1 rate or returns "—" without mixing scales.
@@ -167,10 +168,10 @@ export function resolvePositionSwapWinner(params: {
 } {
   const { modelAId, modelBId, leg1, leg2 } = params;
 
-  if (!leg2) {
+  if (!leg2 || leg2.status === "running") {
     return {
       overallWinnerModelId: leg1.status === "completed" ? leg1.winnerModelId : null,
-      swapSummary: leg1.status === "completed" ? "single_leg" : "one_failed",
+      swapSummary: leg1.status === "failed" ? "one_failed" : "single_leg",
     };
   }
 
@@ -247,7 +248,61 @@ function serializeArtifactText(value: unknown): string {
   }
 }
 
-// Executes a single SSE leg against /api/coding/stream or /api/battle/invoke.
+// Creates an initial streaming ArenaLegResult shell so both panes mount immediately on battle_started.
+function createStreamingLeg(params: {
+  legIndex: 1 | 2;
+  positionSwapped: boolean;
+  swapGroupId?: string;
+  leftModelId: string;
+  rightModelId: string;
+  leftName: string;
+  rightName: string;
+  judgeModel: string;
+}): ArenaLegResult {
+  const emptyModel = (id: string, name: string) => ({
+    modelId: id,
+    modelName: name,
+    status: "streaming" as const,
+    rawText: "",
+    codeText: "",
+    generationTimeMs: null,
+    charLength: 0,
+    passedCount: null,
+    totalCount: null,
+    edgePassedCount: null,
+    edgeTotalCount: null,
+    passRate: null,
+    edgeCasePassRate: null,
+    judgeScore: null,
+    verificationScore: null,
+    sandboxRuntimeMs: null,
+    reasoningText: "",
+    caseResults: [],
+    sourcesCount: null,
+  });
+
+  return {
+    legIndex: params.legIndex,
+    runId: null,
+    status: "running",
+    positionSwapped: params.positionSwapped,
+    swapGroupId: params.swapGroupId,
+    winnerModelId: null,
+    verdict: "",
+    judgeModel: params.judgeModel,
+    suspiciousPasses: 0,
+    leaksDetected: false,
+    prepTimeMs: null,
+    sandboxTimeMs: null,
+    judgeTimeMs: null,
+    totalTimeMs: null,
+    criteria: [],
+    leftModel: emptyModel(params.leftModelId, params.leftName),
+    rightModel: emptyModel(params.rightModelId, params.rightName),
+  };
+}
+
+// Executes a single SSE leg against /api/coding/stream or /api/battle/invoke with progressive updates.
 async function executeSingleRealLeg(params: {
   legIndex: 1 | 2;
   positionSwapped: boolean;
@@ -261,6 +316,7 @@ async function executeSingleRealLeg(params: {
   catalog?: LlmCatalogItem[];
   signal: AbortSignal;
   onStagesChange: (stages: ArenaPipelineStages) => void;
+  onLegUpdate?: (leg: ArenaLegResult) => void;
 }): Promise<ArenaLegResult> {
   const {
     legIndex,
@@ -275,6 +331,7 @@ async function executeSingleRealLeg(params: {
     catalog,
     signal,
     onStagesChange,
+    onLegUpdate,
   } = params;
 
   const token =
@@ -367,11 +424,54 @@ async function executeSingleRealLeg(params: {
   const leftName = resolveModelName(leftModelId, catalog);
   const rightName = resolveModelName(rightModelId, catalog);
 
+  let liveLeg: ArenaLegResult = createStreamingLeg({
+    legIndex,
+    positionSwapped,
+    swapGroupId,
+    leftModelId,
+    rightModelId,
+    leftName,
+    rightName,
+    judgeModel,
+  });
+
+  const emitLiveLeg = (next: ArenaLegResult) => {
+    liveLeg = next;
+    onLegUpdate?.(liveLeg);
+  };
+
+  // Emit initial streaming leg immediately so panes mount without waiting for EOF.
+  emitLiveLeg(liveLeg);
+
+  const resolveTargetSide = (parsed: Record<string, any>): "leftModel" | "rightModel" | null => {
+    const rawKey = String(
+      parsed.solverKey ?? parsed.solver ?? parsed.agent ?? parsed.side ?? ""
+    ).toLowerCase();
+    if (
+      rawKey === "solution_1" ||
+      rawKey === "solver1" ||
+      rawKey === "modela" ||
+      rawKey === "left"
+    ) {
+      return "leftModel";
+    }
+    if (
+      rawKey === "solution_2" ||
+      rawKey === "solver2" ||
+      rawKey === "modelb" ||
+      rawKey === "right"
+    ) {
+      return "rightModel";
+    }
+    return null;
+  };
+
   const handleEvent = (eventName: string, rawData: string) => {
     let parsed: Record<string, any> = {};
     try {
       parsed = rawData ? JSON.parse(rawData) : {};
     } catch {
+      console.warn("[Arena SSE] Ignoring malformed JSON frame:", eventName);
       return;
     }
 
@@ -380,6 +480,59 @@ async function executeSingleRealLeg(params: {
       eventName === "battle_started"
     ) {
       patchStages({ prep: "done", generation: "active" });
+      if (parsed.runId) {
+        emitLiveLeg({ ...liveLeg, runId: String(parsed.runId) });
+      } else {
+        emitLiveLeg({ ...liveLeg });
+      }
+      return;
+    }
+
+    if (eventName === "solver_started" || eventName === "reasoning_solver_started") {
+      const side = resolveTargetSide(parsed);
+      if (side) {
+        emitLiveLeg({
+          ...liveLeg,
+          [side]: { ...liveLeg[side], status: "streaming" },
+        });
+      }
+      return;
+    }
+
+    if (eventName === "token" || eventName === "token_delta") {
+      const delta = String(parsed.delta ?? parsed.token ?? parsed.text ?? "");
+      const side = resolveTargetSide(parsed);
+      if (side && delta) {
+        const current = liveLeg[side];
+        const nextRaw = current.rawText + delta;
+        emitLiveLeg({
+          ...liveLeg,
+          [side]: {
+            ...current,
+            status: "streaming",
+            rawText: nextRaw,
+            codeText: nextRaw,
+            charLength: nextRaw.length,
+          },
+        });
+      }
+      return;
+    }
+
+    if (eventName === "judge_token" || eventName === "judge_delta") {
+      const delta = String(parsed.delta ?? parsed.token ?? parsed.text ?? "");
+      if (delta) {
+        patchStages({
+          prep: "done",
+          generation: "done",
+          sandbox: mode === "coding" ? "done" : "skipped",
+          judgeAudit: "active",
+        });
+        emitLiveLeg({
+          ...liveLeg,
+          verdict: liveLeg.verdict + delta,
+        });
+      }
       return;
     }
 
@@ -387,12 +540,63 @@ async function executeSingleRealLeg(params: {
       eventName === "solver_completed" ||
       eventName === "reasoning_solver_completed"
     ) {
-      patchStages({
-        prep: "done",
-        generation: "done",
-        sandbox: mode === "coding" ? "active" : "skipped",
-        judgeAudit: mode === "coding" ? stages.judgeAudit : "active",
-      });
+      const side = resolveTargetSide(parsed);
+      let nextLeg = { ...liveLeg };
+      if (side) {
+        const solText = serializeArtifactText(parsed.solution);
+        const genMs =
+          typeof parsed.generationTimeMs === "number"
+            ? parsed.generationTimeMs
+            : liveLeg[side].generationTimeMs;
+        nextLeg = {
+          ...nextLeg,
+          [side]: {
+            ...liveLeg[side],
+            status: "completed",
+            rawText: solText || liveLeg[side].rawText,
+            codeText: solText || liveLeg[side].codeText,
+            generationTimeMs: genMs,
+            charLength:
+              typeof parsed.charLength === "number"
+                ? parsed.charLength
+                : solText.length || liveLeg[side].charLength,
+            sourcesCount:
+              mode === "standard"
+                ? countCitedSources(solText)
+                : liveLeg[side].sourcesCount,
+          },
+        };
+      }
+      const bothDone =
+        nextLeg.leftModel.status === "completed" &&
+        nextLeg.rightModel.status === "completed";
+      if (bothDone) {
+        patchStages({
+          prep: "done",
+          generation: "done",
+          sandbox: mode === "coding" ? "active" : "skipped",
+          judgeAudit: mode === "coding" ? stages.judgeAudit : "active",
+        });
+      }
+      emitLiveLeg(nextLeg);
+      return;
+    }
+
+    if (eventName === "solver_error" || eventName === "pane_error") {
+      const side = resolveTargetSide(parsed);
+      const errMsg = String(
+        parsed.error ?? parsed.message ?? "Model execution failed."
+      );
+      if (side) {
+        emitLiveLeg({
+          ...liveLeg,
+          [side]: {
+            ...liveLeg[side],
+            status: "error",
+            errorMessage: errMsg,
+          },
+        });
+      }
       return;
     }
 
@@ -403,10 +607,41 @@ async function executeSingleRealLeg(params: {
 
     if (eventName === "sandbox_completed") {
       patchStages({ sandbox: "done", judgeAudit: "active" });
+      const sb1 = parsed.solution_1 ?? {};
+      const sb2 = parsed.solution_2 ?? {};
+      emitLiveLeg({
+        ...liveLeg,
+        sandboxTimeMs:
+          typeof parsed.sandboxTimeMs === "number"
+            ? parsed.sandboxTimeMs
+            : liveLeg.sandboxTimeMs,
+        leftModel: {
+          ...liveLeg.leftModel,
+          passRate:
+            typeof sb1.passRate === "number"
+              ? sb1.passRate
+              : liveLeg.leftModel.passRate,
+          edgeCasePassRate:
+            typeof sb1.edgeCasePassRate === "number"
+              ? sb1.edgeCasePassRate
+              : liveLeg.leftModel.edgeCasePassRate,
+        },
+        rightModel: {
+          ...liveLeg.rightModel,
+          passRate:
+            typeof sb2.passRate === "number"
+              ? sb2.passRate
+              : liveLeg.rightModel.passRate,
+          edgeCasePassRate:
+            typeof sb2.edgeCasePassRate === "number"
+              ? sb2.edgeCasePassRate
+              : liveLeg.rightModel.edgeCasePassRate,
+        },
+      });
       return;
     }
 
-    if (eventName === "judge_started") {
+    if (eventName === "judge_started" || eventName === "reasoning_judge_started") {
       patchStages({
         prep: "done",
         generation: "done",
@@ -416,8 +651,97 @@ async function executeSingleRealLeg(params: {
       return;
     }
 
-    if (eventName === "coding_battle_error") {
-      throw new Error(parsed.error || "Coding battle failed.");
+    if (
+      eventName === "judge_completed" ||
+      eventName === "reasoning_judge_completed"
+    ) {
+      patchStages({
+        prep: "done",
+        generation: "done",
+        sandbox: mode === "coding" ? "done" : "skipped",
+        judgeAudit: "done",
+      });
+      const judgeObj = parsed.judge_recommendation ?? parsed.judge ?? {};
+      const isReasoning = mode === "reasoning";
+      const winnerSlot =
+        judgeObj.winner === "solution_2"
+          ? "solution_2"
+          : judgeObj.winner === "solution_1"
+            ? "solution_1"
+            : null;
+      const criteria = isReasoning
+        ? [
+            {
+              label: "Correctness",
+              modelAScore: judgeObj.solution_1?.correctness ?? null,
+              modelBScore: judgeObj.solution_2?.correctness ?? null,
+            },
+            {
+              label: "Reasoning quality",
+              modelAScore: judgeObj.solution_1?.reasoning_quality ?? null,
+              modelBScore: judgeObj.solution_2?.reasoning_quality ?? null,
+            },
+            {
+              label: "Verification",
+              modelAScore: judgeObj.solution_1?.verification_quality ?? null,
+              modelBScore: judgeObj.solution_2?.verification_quality ?? null,
+            },
+            {
+              label: "Completeness",
+              modelAScore: judgeObj.solution_1?.completeness ?? null,
+              modelBScore: judgeObj.solution_2?.completeness ?? null,
+            },
+          ]
+        : liveLeg.criteria;
+
+      emitLiveLeg({
+        ...liveLeg,
+        winnerModelId:
+          winnerSlot === "solution_1"
+            ? leftModelId
+            : winnerSlot === "solution_2"
+              ? rightModelId
+              : liveLeg.winnerModelId,
+        verdict: judgeObj.verdict ?? liveLeg.verdict,
+        judgeTimeMs:
+          typeof parsed.judgeTimeMs === "number"
+            ? parsed.judgeTimeMs
+            : liveLeg.judgeTimeMs,
+        criteria,
+        leftModel: {
+          ...liveLeg.leftModel,
+          judgeScore: isReasoning
+            ? judgeObj.solution_1?.overall_score ?? liveLeg.leftModel.judgeScore
+            : judgeObj.solution_1_score ?? liveLeg.leftModel.judgeScore,
+          verificationScore: isReasoning
+            ? judgeObj.solution_1?.verification_quality ??
+              liveLeg.leftModel.verificationScore
+            : liveLeg.leftModel.verificationScore,
+          reasoningText: isReasoning
+            ? liveLeg.leftModel.reasoningText
+            : judgeObj.solution_1_reasoning ?? liveLeg.leftModel.reasoningText,
+        },
+        rightModel: {
+          ...liveLeg.rightModel,
+          judgeScore: isReasoning
+            ? judgeObj.solution_2?.overall_score ?? liveLeg.rightModel.judgeScore
+            : judgeObj.solution_2_score ?? liveLeg.rightModel.judgeScore,
+          verificationScore: isReasoning
+            ? judgeObj.solution_2?.verification_quality ??
+              liveLeg.rightModel.verificationScore
+            : liveLeg.rightModel.verificationScore,
+          reasoningText: isReasoning
+            ? liveLeg.rightModel.reasoningText
+            : judgeObj.solution_2_reasoning ?? liveLeg.rightModel.reasoningText,
+        },
+      });
+      return;
+    }
+
+    if (eventName === "coding_battle_error" || eventName === "error") {
+      throw new Error(
+        parsed.error || parsed.message || "Battle execution failed."
+      );
     }
 
     if (eventName === "coding_battle_completed") {
@@ -474,6 +798,7 @@ async function executeSingleRealLeg(params: {
         leftModel: {
           modelId: leftModelId,
           modelName: leftName,
+          status: "completed",
           rawText: s1.rawResponse ?? s1.code ?? codingEval.solution_1_code ?? "",
           codeText: s1.code ?? codingEval.solution_1_code ?? "",
           generationTimeMs:
@@ -497,6 +822,7 @@ async function executeSingleRealLeg(params: {
         rightModel: {
           modelId: rightModelId,
           modelName: rightName,
+          status: "completed",
           rawText: s2.rawResponse ?? s2.code ?? codingEval.solution_2_code ?? "",
           codeText: s2.code ?? codingEval.solution_2_code ?? "",
           generationTimeMs:
@@ -687,6 +1013,32 @@ export const realArenaAdapter = {
       ? `swap_${Date.now().toString(36)}`
       : undefined;
 
+    const emitSession = (
+      currentLeg1: ArenaLegResult,
+      currentLeg2?: ArenaLegResult
+    ) => {
+      const { overallWinnerModelId, swapSummary } = resolvePositionSwapWinner({
+        modelAId: input.modelAId,
+        modelBId: input.modelBId,
+        leg1: currentLeg1,
+        leg2: currentLeg2,
+      });
+      input.onSessionUpdate?.({
+        mode: input.mode,
+        isMock: false,
+        primaryModelId: input.modelAId,
+        secondaryModelId: input.modelBId,
+        judgeModel: input.judgeModel,
+        positionSwapEnabled: input.positionSwap,
+        swapGroupId,
+        leg1: currentLeg1,
+        leg2: currentLeg2,
+        overallWinnerModelId,
+        swapSummary,
+      });
+    };
+
+    let latestLeg1: ArenaLegResult | null = null;
     const leg1 = await executeSingleRealLeg({
       legIndex: 1,
       positionSwapped: false,
@@ -700,7 +1052,13 @@ export const realArenaAdapter = {
       catalog: input.catalog,
       signal: input.signal,
       onStagesChange: input.onStagesChange,
+      onLegUpdate: (partialLeg1) => {
+        latestLeg1 = partialLeg1;
+        emitSession(partialLeg1);
+      },
     });
+    latestLeg1 = leg1;
+    emitSession(leg1);
     input.onLegCompleted?.(1, leg1);
 
     let leg2: ArenaLegResult | undefined;
@@ -719,6 +1077,9 @@ export const realArenaAdapter = {
           catalog: input.catalog,
           signal: input.signal,
           onStagesChange: input.onStagesChange,
+          onLegUpdate: (partialLeg2) => {
+            emitSession(latestLeg1 ?? leg1, partialLeg2);
+          },
         });
       } catch (err) {
         if ((err as Error).name === "AbortError") throw err;

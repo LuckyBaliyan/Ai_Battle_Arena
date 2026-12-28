@@ -42,6 +42,46 @@ function buildAliasLookup(catalog?: LlmCatalogItem[]): Map<string, string> {
   return lookup;
 }
 
+const DEFAULT_ID_BY_NAME: Record<string, string> = {
+  "gpt-oss 20b": "groq-gpt-oss-20b",
+  "groq-gpt-oss-20b": "groq-gpt-oss-20b",
+  "gpt-oss 120b": "groq-gpt-oss-120b",
+  "groq-gpt-oss-120b": "groq-gpt-oss-120b",
+  cohere: "cohere",
+  gemini: "gemini",
+  "liquidai lfm3-1.7b": "openrouter-model-1",
+  "openrouter-model-1": "openrouter-model-1",
+  "particle ai: particle-1": "openrouter-model-2",
+  "openrouter-model-2": "openrouter-model-2",
+  "nvidia: nemotron 3.5 super vl": "openrouter-model-3",
+  "openrouter-model-3": "openrouter-model-3",
+  "ernie-5.5-flash": "openrouter-model-4",
+  "openrouter-model-4": "openrouter-model-4",
+  "intellect-4": "openrouter-model-5",
+  "openrouter-model-5": "openrouter-model-5",
+};
+
+// Resolves a raw model ID or display name (e.g. from saved MongoDB BattleRun docs) to its canonical catalog ID.
+export function resolveModelId(
+  rawModel: string | null | undefined,
+  catalog?: LlmCatalogItem[]
+): string {
+  if (!rawModel) return "";
+  const trimmed = rawModel.trim();
+  if (!trimmed) return "";
+  const lower = trimmed.toLowerCase();
+
+  if (catalog && catalog.length > 0) {
+    const byId = catalog.find((entry) => entry.id.trim().toLowerCase() === lower);
+    if (byId) return byId.id;
+
+    const byName = catalog.find((entry) => entry.name.trim().toLowerCase() === lower);
+    if (byName) return byName.id;
+  }
+
+  return DEFAULT_ID_BY_NAME[lower] ?? trimmed;
+}
+
 // Resolves a raw model ID or display name variant to its canonical display name from the models catalog.
 export function resolveModelName(
   rawModel: string | null | undefined,

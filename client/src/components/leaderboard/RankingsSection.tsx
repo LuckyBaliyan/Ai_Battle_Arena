@@ -289,25 +289,29 @@ export function RankingsSection({
       </div>
 
       {/* Fixed-Height Content Container (Zero Layout Shift) */}
-      <Card className="relative min-h-[460px]">
-        {isLoading ? (
+      {isLoading ? (
+        <Card className="relative min-h-[460px]">
           <div className="space-y-3 p-5">
             {Array.from({ length: 6 }).map((_, idx) => (
               <Skeleton key={idx} className="h-12 w-full" />
             ))}
           </div>
-        ) : rows.length === 0 ? (
+        </Card>
+      ) : rows.length === 0 ? (
+        <Card className="relative min-h-[460px]">
           <div className="flex h-[460px] items-center justify-center p-6 text-xs text-muted-foreground">
             No models match the active mode or filter criteria.
           </div>
-        ) : view === "table" ? (
-          <div className="relative min-h-0 overflow-hidden rounded-2xl">
+        </Card>
+      ) : view === "table" ? (
+        <div className="relative min-h-[460px]">
+          <div className="relative min-h-0 overflow-hidden">
             <div
               data-lenis-prevent
               className="max-h-[460px] min-h-0 overflow-x-auto overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
             >
               <table className="w-full border-collapse text-xs">
-                <thead className="sticky top-0 z-10 border-b border-border bg-card">
+                <thead className="sticky top-0 z-10 border-b border-border bg-background">
                   <tr className="text-[11px] font-medium text-muted-foreground">
                     <th className="px-4 py-3 text-left">RANK</th>
                     <th className="px-3 py-3 text-left">MODEL</th>
@@ -536,11 +540,13 @@ export function RankingsSection({
               </table>
             </div>
             {sortedRows.length > 6 && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-card to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-background to-transparent" />
             )}
           </div>
-        ) : (
-          /* Pareto Frontier Step-Line + Interactive Popups + On-the-Frontier Rail */
+        </div>
+      ) : (
+        <Card className="relative min-h-[460px]">
+          {/* Pareto Frontier Step-Line + Interactive Popups + On-the-Frontier Rail */}
           <div className="flex min-h-[460px] flex-col lg:flex-row">
             <div className="relative flex flex-1 flex-col justify-between p-5">
               <div className="flex items-center justify-between gap-2 text-xs">
@@ -815,8 +821,8 @@ export function RankingsSection({
               </div>
             </aside>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </section>
   );
 }

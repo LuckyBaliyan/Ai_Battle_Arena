@@ -1,7 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Maximize2, Minimize2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Ban,
+  Check,
+  Copy,
+  Lightbulb,
+  Maximize2,
+  Minimize2,
+  Search,
+  Target,
+} from "lucide-react";
+import {
+  ChainOfThought,
+  ChainOfThoughtContent,
+  ChainOfThoughtItem,
+  ChainOfThoughtStep,
+  ChainOfThoughtTrigger,
+} from "@/components/prompt-kit/chain-of-thought";
 import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatJudgeOrDash, formatRateOrDash } from "@/lib/arenaRunService";
 import { computeLineDiff, detectTruncatedOutput } from "@/lib/lineDiff";
 import type { LlmCatalogItem } from "@/types/analytics.types";
@@ -94,9 +110,11 @@ function renderHighlightedCodeLine(line: string) {
   );
 }
 
-// Renders inline code (`code`), bold (**text**), and [n] citations safely without raw HTML injection.
+// Renders inline code (`code`), bold (**text**), italic (*text* / _text_), and [n] citations safely without raw HTML injection.
 function renderInlineRich(text: string) {
-  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[\d+\])/g);
+  const parts = text.split(
+    /(`[^`]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w)|\[\d+\])/g
+  );
   return parts.map((part, idx) => {
     if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
       return (
@@ -115,6 +133,17 @@ function renderInlineRich(text: string) {
         </strong>
       );
     }
+    if (
+      ((part.startsWith("*") && part.endsWith("*")) ||
+        (part.startsWith("_") && part.endsWith("_"))) &&
+      part.length >= 3
+    ) {
+      return (
+        <em key={idx} className="italic text-foreground/95">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
     if (/^\[\d+\]$/.test(part)) {
       return (
         <span
@@ -127,6 +156,164 @@ function renderInlineRich(text: string) {
     }
     return <span key={idx}>{part}</span>;
   });
+}
+
+// Displays a ticking elapsed timer in seconds while a model pane is actively streaming.
+function LiveElapsedTimer({ active }: { active: boolean }) {
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  useEffect(() => {
+    if (!active) {
+      setElapsedMs(0);
+      return;
+    }
+    const started = performance.now();
+    const id = window.setInterval(() => {
+      setElapsedMs(Math.round(performance.now() - started));
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [active]);
+
+  if (!active) return null;
+  return (
+    <span className="font-mono text-[11px] tabular-nums text-primary">
+      {(elapsedMs / 1000).toFixed(1)}s
+    </span>
+  );
+}
+
+// Renders mode-specific Chain of Thought loading steps (collapsed by default) with looping active shimmer.
+function StreamingChainOfThought({
+  mode,
+  modelName,
+}: {
+  mode: ArenaMode;
+  modelName: string;
+}) {
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setActiveStepIndex((prev) => (prev + 1) % 3);
+    }, 2200);
+    return () => window.clearInterval(id);
+  }, []);
+
+  if (mode === "coding") {
+    const codingSteps = [
+      {
+        title: "Parsing problem & I/O contract",
+        items: [
+          "Reading constraints, entrypoint, and sample stdin format",
+          "Aligning stdout formatting for sandbox verification",
+        ],
+      },
+      {
+        title: "Evaluating algorithmic complexity",
+        items: [
+          "Selecting data structures within time and memory limits",
+          "Checking boundary and edge-case invariants",
+        ],
+      },
+      {
+        title: "Generating runnable solution",
+        items: [
+          `${modelName} is synthesizing executable code for sandbox tests`,
+          "Preparing clean entrypoint and stdout serialization",
+        ],
+      },
+    ];
+
+    return (
+      <div className="w-full max-w-xl">
+        <ChainOfThought>
+          {codingSteps.map((step, idx) => (
+            <ChainOfThoughtStep
+              key={step.title}
+              isActive={activeStepIndex === idx}
+              style={{ animationDelay: `${idx * 40}ms` }}
+            >
+              <ChainOfThoughtTrigger>{step.title}</ChainOfThoughtTrigger>
+              <ChainOfThoughtContent>
+                {step.items.map((item) => (
+                  <ChainOfThoughtItem key={item}>{item}</ChainOfThoughtItem>
+                ))}
+              </ChainOfThoughtContent>
+            </ChainOfThoughtStep>
+          ))}
+        </ChainOfThought>
+      </div>
+    );
+  }
+
+  const isReasoning = mode === "reasoning";
+  const steps = [
+    {
+      icon: <Search className="size-3.5" />,
+      title: isReasoning
+        ? "Understanding the problem space"
+        : "Analyzing prompt & context",
+      items: [
+        isReasoning
+          ? "Extracting constraints, premises, and edge conditions"
+          : "Identifying core trade-offs and technical requirements",
+        isReasoning
+          ? "Structuring formal invariants before proof"
+          : "Checking relevant system architecture and constraints",
+      ],
+    },
+    {
+      icon: <Lightbulb className="size-3.5" />,
+      title: isReasoning
+        ? "Analysis: Deriving step-by-step reasoning"
+        : "Structuring key comparisons",
+      items: [
+        isReasoning
+          ? `${modelName} is evaluating competing hypotheses`
+          : `${modelName} is organizing factual evidence and examples`,
+        isReasoning
+          ? "Cross-checking intermediate claims for logical consistency"
+          : "Balancing depth, clarity, and edge-case caveats",
+      ],
+    },
+    {
+      icon: <Target className="size-3.5" />,
+      title: isReasoning
+        ? "Verification: Synthesizing final answer"
+        : "Composing direct response",
+      items: [
+        isReasoning
+          ? "Validating proof soundness and completeness"
+          : "Formatting structured takeaways and tables",
+        isReasoning
+          ? "Checking final conclusion against all constraints"
+          : "Reviewing clarity and edge-case caveats",
+      ],
+    },
+  ];
+
+  return (
+    <div className="w-full max-w-xl">
+      <ChainOfThought>
+        {steps.map((step, idx) => (
+          <ChainOfThoughtStep
+            key={step.title}
+            isActive={activeStepIndex === idx}
+            style={{ animationDelay: `${idx * 40}ms` }}
+          >
+            <ChainOfThoughtTrigger leftIcon={step.icon}>
+              {step.title}
+            </ChainOfThoughtTrigger>
+            <ChainOfThoughtContent>
+              {step.items.map((item) => (
+                <ChainOfThoughtItem key={item}>{item}</ChainOfThoughtItem>
+              ))}
+            </ChainOfThoughtContent>
+          </ChainOfThoughtStep>
+        ))}
+      </ChainOfThought>
+    </div>
+  );
 }
 
 // Splits a 5-stage reasoning markdown document into its Final Answer and collapsible Reasoning stages.
@@ -214,9 +401,9 @@ function renderMarkdownDocument(text: string) {
       blocks.push(
         <div
           key={`tbl-${i}`}
-          className="my-2.5 overflow-x-auto rounded-xl border border-border"
+          className="my-2.5 w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-border [scrollbar-width:thin]"
         >
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="w-max min-w-full border-collapse text-left text-xs">
             <thead className="border-b border-border bg-muted/60">
               <tr>
                 {headers.map((h, hIdx) => (
@@ -341,7 +528,32 @@ interface ArenaResponsePanesProps {
   leg: ArenaLegResult;
   catalog: LlmCatalogItem[];
   isLoading?: boolean;
+  runStatus?: "running" | "completed" | "cancelled" | "error";
+  battleError?: string | null;
   highlightedLine?: { side: "left" | "right"; line: number } | null;
+}
+
+// Formats a concise panel error title and body from a raw provider/SSE error message.
+function formatPaneErrorSummary(rawError?: string | null): {
+  title: string;
+  detail: string;
+} {
+  const cleaned = (rawError ?? "")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/429|rate limit/i.test(cleaned)) {
+    return {
+      title: "Rate limit exceeded",
+      detail:
+        cleaned ||
+        "Provider rate limit reached. Switch models in Edit or retry shortly.",
+    };
+  }
+  return {
+    title: "Generation failed",
+    detail: cleaned || "No output was produced before the battle stopped.",
+  };
 }
 
 // Renders resizable, fullscreen-capable 50/50 split response panes with skeleton loading and rich formatting.
@@ -350,6 +562,8 @@ export function ArenaResponsePanes({
   leg,
   catalog,
   isLoading = false,
+  runStatus,
+  battleError,
   highlightedLine,
 }: ArenaResponsePanesProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -453,33 +667,33 @@ export function ArenaResponsePanes({
     setTab: (t: PaneTab) => void;
     widthStyle: string | undefined;
   }> = [
-    {
-      side: "left",
-      snap: leg.leftModel,
-      otherSnap: leg.rightModel,
-      tab: leftTab,
-      setTab: setLeftTab,
-      widthStyle:
-        fullscreenSide === "left"
-          ? "100%"
-          : fullscreenSide === "right"
-            ? "0%"
-            : `${sizes.leftPct}%`,
-    },
-    {
-      side: "right",
-      snap: leg.rightModel,
-      otherSnap: leg.leftModel,
-      tab: rightTab,
-      setTab: setRightTab,
-      widthStyle:
-        fullscreenSide === "right"
-          ? "100%"
-          : fullscreenSide === "left"
-            ? "0%"
-            : `${100 - sizes.leftPct}%`,
-    },
-  ];
+      {
+        side: "left",
+        snap: leg.leftModel,
+        otherSnap: leg.rightModel,
+        tab: leftTab,
+        setTab: setLeftTab,
+        widthStyle:
+          fullscreenSide === "left"
+            ? "100%"
+            : fullscreenSide === "right"
+              ? "0%"
+              : `${sizes.leftPct}%`,
+      },
+      {
+        side: "right",
+        snap: leg.rightModel,
+        otherSnap: leg.leftModel,
+        tab: rightTab,
+        setTab: setRightTab,
+        widthStyle:
+          fullscreenSide === "right"
+            ? "100%"
+            : fullscreenSide === "left"
+              ? "0%"
+              : `${100 - sizes.leftPct}%`,
+      },
+    ];
 
   return (
     <div className="editorial-reveal space-y-1.5">
@@ -489,12 +703,23 @@ export function ArenaResponsePanes({
       >
         {panes.map((pane, idx) => {
           if (fullscreenSide && fullscreenSide !== pane.side) return null;
+          const isBattleStopped =
+            runStatus === "error" || runStatus === "cancelled";
+          const paneStreaming =
+            (isLoading || pane.snap.status === "streaming") && !isBattleStopped;
           const text = pane.snap.codeText || pane.snap.rawText;
+          const paneErrored =
+            pane.snap.status === "error" || (runStatus === "error" && !text);
+          const paneCancelled =
+            runStatus === "cancelled" && !text && !paneErrored;
           const otherText = pane.otherSnap.codeText || pane.otherSnap.rawText;
-          const truncatedMsg = isLoading ? null : detectTruncatedOutput(text);
+          const truncatedMsg = paneStreaming ? null : detectTruncatedOutput(text);
           const lines = text.replace(/\r\n/g, "\n").split("\n");
           const diffLines =
             pane.tab === "diff" ? computeLineDiff(text, otherText) : [];
+          const paneErrSummary = formatPaneErrorSummary(
+            pane.snap.errorMessage || battleError
+          );
 
           return (
             <div key={pane.side} className="contents">
@@ -545,16 +770,29 @@ export function ArenaResponsePanes({
                       {pane.snap.modelName}
                     </span>
                     <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                      {isLoading
-                        ? "Generating..."
-                        : pane.snap.generationTimeMs !== null
-                          ? `${(pane.snap.generationTimeMs / 1000).toFixed(2)}s`
-                          : "—"}
+                      {paneStreaming ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="text-primary">Streaming</span>
+                          <LiveElapsedTimer active={paneStreaming} />
+                        </span>
+                      ) : paneErrored ? (
+                        <span className="inline-flex items-center rounded-md border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                          Failed
+                        </span>
+                      ) : paneCancelled ? (
+                        <span className="inline-flex items-center rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          Cancelled
+                        </span>
+                      ) : pane.snap.generationTimeMs !== null ? (
+                        `${(pane.snap.generationTimeMs / 1000).toFixed(2)}s`
+                      ) : (
+                        "—"
+                      )}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2.5 text-[11px] tabular-nums">
-                    {!isLoading && mode === "coding" && (
+                    {!paneStreaming && mode === "coding" && (
                       <>
                         <span className="text-chart-4">
                           Pass {formatRateOrDash(pane.snap.passRate)}
@@ -564,7 +802,7 @@ export function ArenaResponsePanes({
                         </span>
                       </>
                     )}
-                    {!isLoading &&
+                    {!paneStreaming &&
                       mode === "reasoning" &&
                       pane.snap.verificationScore !== null &&
                       pane.snap.verificationScore !== undefined && (
@@ -580,7 +818,7 @@ export function ArenaResponsePanes({
                             : "Needs review"}
                         </span>
                       )}
-                    {!isLoading && (
+                    {!paneStreaming && (
                       <span className="font-medium text-foreground">
                         Judge {formatJudgeOrDash(pane.snap.judgeScore)}
                       </span>
@@ -616,11 +854,10 @@ export function ArenaResponsePanes({
                         key={t}
                         type="button"
                         onClick={() => pane.setTab(t)}
-                        className={`cursor-pointer rounded-md px-2 py-0.5 font-medium capitalize transition-colors ${
-                          pane.tab === t
-                            ? "bg-muted text-foreground"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
+                        className={`cursor-pointer rounded-md px-2 py-0.5 font-medium capitalize transition-colors ${pane.tab === t
+                          ? "bg-muted text-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                          }`}
                       >
                         {t}
                       </button>
@@ -651,36 +888,77 @@ export function ArenaResponsePanes({
                 {/* Safe Scrollable Body with Wrapped Lines & Breathing Room */}
                 <div
                   data-lenis-prevent
+                  ref={(el) => {
+                    if (!el || !paneStreaming || !text) return;
+                    const distFromBottom =
+                      el.scrollHeight - el.scrollTop - el.clientHeight;
+                    if (distFromBottom < 80) {
+                      el.scrollTop = el.scrollHeight;
+                    }
+                  }}
                   style={{
                     height: fullscreenSide ? "75vh" : `${sizes.heightPx}px`,
                   }}
                   className="overflow-y-auto px-5 py-4 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
                 >
-                  {isLoading ? (
-                    <div className="space-y-3">
-                      <Skeleton className="h-4 w-3/4" />
-                      <Skeleton className="h-4 w-11/12" />
-                      <Skeleton className="h-4 w-2/3" />
-                      <Skeleton className="h-4 w-5/6" />
-                      <Skeleton className="h-4 w-1/2" />
-                      <Skeleton className="h-4 w-4/5" />
+                  {paneErrored && text && (
+                    <div className="mb-3 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>{paneErrSummary.detail}</span>
                     </div>
+                  )}
+                  {paneStreaming && !text ? (
+                    <StreamingChainOfThought
+                      mode={mode}
+                      modelName={pane.snap.modelName}
+                    />
+                  ) : paneErrored && !text ? (
+                    <div className="flex h-full min-h-[220px] flex-col items-center justify-center px-4 text-center">
+                      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-destructive/25 bg-destructive/10 text-destructive">
+                        <AlertTriangle className="h-4 w-4" />
+                      </div>
+                      <p className="text-xs font-semibold text-foreground">
+                        {paneErrSummary.title}
+                      </p>
+                      <p className="mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted-foreground">
+                        {paneErrSummary.detail}
+                      </p>
+                      <p className="mt-2.5 text-[11px] text-muted-foreground/70">
+                        Switch models in Edit or retry the battle.
+                      </p>
+                    </div>
+                  ) : paneCancelled && !text ? (
+                    <div className="flex h-full min-h-[220px] flex-col items-center justify-center px-4 text-center">
+                      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-muted/50 text-muted-foreground">
+                        <Ban className="h-4 w-4" />
+                      </div>
+                      <p className="text-xs font-semibold text-foreground">
+                        Generation cancelled
+                      </p>
+                      <p className="mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted-foreground">
+                        Streaming was stopped before this model returned output.
+                      </p>
+                    </div>
+                  ) : paneStreaming && text ? (
+                    <pre className="arena-content-reveal font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-words text-foreground/95">
+                      {text}
+                      <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-primary align-middle" />
+                    </pre>
                   ) : !text ? (
                     <p className="text-xs text-muted-foreground">
                       No output recorded.
                     </p>
                   ) : pane.tab === "diff" ? (
-                    <div className="font-mono text-[12px] leading-relaxed">
+                    <div className="arena-content-reveal font-mono text-[12px] leading-relaxed">
                       {diffLines.map((dl, i) => (
                         <div
                           key={i}
-                          className={`flex gap-3 px-2 py-0.5 ${
-                            dl.type === "add"
-                              ? "bg-chart-4/12 text-foreground"
-                              : dl.type === "remove"
-                                ? "bg-destructive/12 text-destructive"
-                                : "text-foreground/80"
-                          }`}
+                          className={`flex gap-3 px-2 py-0.5 ${dl.type === "add"
+                            ? "bg-chart-4/12 text-foreground"
+                            : dl.type === "remove"
+                              ? "bg-destructive/12 text-destructive"
+                              : "text-foreground/80"
+                            }`}
                         >
                           <span className="w-6 shrink-0 select-none text-right text-[10px] opacity-50 tabular-nums">
                             {dl.oldLine ?? ""}
@@ -705,9 +983,8 @@ export function ArenaResponsePanes({
                         return (
                           <div
                             key={i}
-                            className={`flex gap-3 px-1 ${
-                              isHighlighted ? "bg-primary/15" : ""
-                            }`}
+                            className={`flex gap-3 px-1 ${isHighlighted ? "bg-primary/15" : ""
+                              }`}
                           >
                             <span className="w-6 shrink-0 select-none text-right text-muted-foreground/50 tabular-nums">
                               {lineNum}

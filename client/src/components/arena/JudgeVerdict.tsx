@@ -1,11 +1,14 @@
 import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { resolveModelName } from "@/lib/modelResolver";
+import type { LlmCatalogItem } from "@/types/analytics.types";
 import type { ArenaLegResult, ArenaMode, ArenaTestCase } from "@/types/arena.types";
 
 interface JudgeVerdictProps {
   mode: ArenaMode;
   leg: ArenaLegResult;
+  catalog?: LlmCatalogItem[];
   testCases?: ArenaTestCase[];
   onJumpToLine?: (side: "left" | "right", lineNumber: number) => void;
 }
@@ -22,6 +25,7 @@ function extractLineNumber(text: string): number | null {
 export function JudgeVerdict({
   mode,
   leg,
+  catalog,
   testCases,
   onJumpToLine,
 }: JudgeVerdictProps) {
@@ -55,14 +59,16 @@ export function JudgeVerdict({
     return null;
   }
 
+  const judgeDisplayName = resolveModelName(leg.judgeModel, catalog);
+
   return (
     <section className="space-y-5 border-t border-border/70 pt-6">
       <div className="flex items-baseline justify-between gap-4">
         <h3 className="font-heading text-xl font-bold tracking-tight text-foreground">
           Judge&apos;s verdict
         </h3>
-        <span className="font-mono text-xs text-muted-foreground">
-          {leg.judgeModel}
+        <span className="inline-flex items-center rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+          Judge: {judgeDisplayName}
         </span>
       </div>
 

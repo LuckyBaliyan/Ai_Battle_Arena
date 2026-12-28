@@ -129,6 +129,12 @@ export function BattleAnalysis({
     },
   ];
 
+  const hasPerfMetrics =
+    modelASnap.generationTimeMs !== null ||
+    modelBSnap.generationTimeMs !== null ||
+    modelASnap.charLength > 0 ||
+    modelBSnap.charLength > 0;
+
   // Position-Swap Chart Data (Only rendered when BOTH Leg 1 & Leg 2 completed)
   const bothLegsFinished =
     session.leg1.status === "completed" &&
@@ -261,8 +267,9 @@ export function BattleAnalysis({
         )}
 
         {/* Performance Chart (Latency | Length) */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+        {hasPerfMetrics && (
+          <Card className="min-w-0">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm">Performance</CardTitle>
             <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px]">
               <button
@@ -290,9 +297,12 @@ export function BattleAnalysis({
             </div>
           </CardHeader>
           <CardContent>
-            <div className="h-[220px] w-full">
+            <div className="h-[220px] w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={perfData}>
+                <BarChart
+                  data={perfData}
+                  margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+                >
                   <CartesianGrid
                     strokeDasharray="3 3"
                     stroke="var(--border)"
@@ -335,7 +345,8 @@ export function BattleAnalysis({
               </ResponsiveContainer>
             </div>
           </CardContent>
-        </Card>
+          </Card>
+        )}
 
         {/* Standard Sources Used (Only shown when real sourcesCount exists) */}
         {hasSources && (
