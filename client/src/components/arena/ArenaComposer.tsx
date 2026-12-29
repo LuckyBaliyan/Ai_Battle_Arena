@@ -11,6 +11,7 @@ import {
 import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   ARENA_PRESETS,
@@ -19,7 +20,6 @@ import {
   validateCodingProblem,
 } from "@/lib/arenaPresets";
 import { validateCodingJson } from "@/lib/arenaRunService";
-import { resolveModelName } from "@/lib/modelResolver";
 import type { LlmCatalogItem } from "@/types/analytics.types";
 import type {
   ArenaLanguage,
@@ -130,8 +130,6 @@ export function ArenaComposer({
   const settingsRef = useRef<HTMLDivElement>(null);
   const textPromptRef = useRef<HTMLTextAreaElement>(null);
 
-  const modelAName = resolveModelName(modelAId, catalog);
-  const modelBName = resolveModelName(modelBId, catalog);
   const isSameModel = modelAId === modelBId;
 
   const codingErrors =
@@ -291,49 +289,45 @@ export function ArenaComposer({
       {/* Top Bar: Model A vs Model B + Swap + Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2">
-            <ModelProviderBadge
-              modelName={modelAName}
-              modelId={modelAId}
-              catalog={catalog}
-              size="sm"
-            />
-            <select
-              aria-label="Model A"
-              value={modelAId}
-              onChange={(e) => onChangeModelA(e.target.value)}
-              className="cursor-pointer bg-transparent text-xs font-semibold text-foreground focus-visible:outline-none"
-            >
-              {catalog.map((m) => (
-                <option key={m.id} value={m.id} className="bg-card text-foreground">
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            ariaLabel="Model A"
+            value={modelAId}
+            onValueChange={onChangeModelA}
+            placeholder="Select model"
+            options={catalog.map((m) => ({
+              value: m.id,
+              label: m.name,
+              icon: (
+                <ModelProviderBadge
+                  modelName={m.name}
+                  modelId={m.id}
+                  catalog={catalog}
+                  size="sm"
+                />
+              ),
+            }))}
+          />
 
           <span className="text-xs text-muted-foreground">vs</span>
 
-          <div className="flex items-center gap-2">
-            <ModelProviderBadge
-              modelName={modelBName}
-              modelId={modelBId}
-              catalog={catalog}
-              size="sm"
-            />
-            <select
-              aria-label="Model B"
-              value={modelBId}
-              onChange={(e) => onChangeModelB(e.target.value)}
-              className="cursor-pointer bg-transparent text-xs font-semibold text-foreground focus-visible:outline-none"
-            >
-              {catalog.map((m) => (
-                <option key={m.id} value={m.id} className="bg-card text-foreground">
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            ariaLabel="Model B"
+            value={modelBId}
+            onValueChange={onChangeModelB}
+            placeholder="Select model"
+            options={catalog.map((m) => ({
+              value: m.id,
+              label: m.name,
+              icon: (
+                <ModelProviderBadge
+                  modelName={m.name}
+                  modelId={m.id}
+                  catalog={catalog}
+                  size="sm"
+                />
+              ),
+            }))}
+          />
 
           <button
             type="button"
