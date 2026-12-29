@@ -5,6 +5,8 @@ import { ArrowUpRight, Pause, Play } from "lucide-react";
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
 import { RecentRunsDrawer } from "@/components/arena/RecentRunsDrawer";
 import { BorderBeam } from "@/components/shared/BorderBeam";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   EXAMPLE_BATTLE_SCENES,
   type SceneLine,
@@ -148,21 +150,29 @@ export function ArenaModeSelectPage() {
             Choose a battle
           </h1>
 
-          <div className="flex items-center gap-4">
-            <button
+          <div className="flex items-center gap-2.5">
+            <Button
               ref={recentTriggerRef}
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setDrawerOpen(true)}
-              className="cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="h-8 gap-1.5 rounded-xl text-xs"
             >
-              Recent runs
-            </button>
+              <span>Recent runs</span>
+              <span className="font-mono tabular-nums text-muted-foreground">
+                ({recentRunsRes?.data?.length ?? 0})
+              </span>
+            </Button>
             <Link
               to="/arena/vault"
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8 gap-1 rounded-xl text-xs"
+              )}
             >
-              Battle Vault
-              <ArrowUpRight className="h-3 w-3 text-muted-foreground" />
+              <span>Battle Vault</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
             </Link>
           </div>
         </div>

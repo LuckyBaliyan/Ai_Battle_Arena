@@ -1308,7 +1308,9 @@ export async function listBattleRuns(req: Request, res: Response): Promise<void>
             } = req.query;
 
             const normalizedScope = scope === "user" ? "user" : "global";
-            const filter: Record<string, unknown> = {};
+            const filter: Record<string, unknown> = {
+                  status: { $ne: "streaming" },
+            };
 
             if (normalizedScope === "user") {
                   const userObjectId = toUserObjectId(req.user?.id);

@@ -8,6 +8,7 @@ import { ArenaPage } from "@/pages/ArenaPage";
 import { AuthPage } from "@/pages/AuthPage";
 import { BattleVaultPage } from "@/pages/BattleVaultPage";
 import { LeaderboardPage } from "@/pages/LeaderboardPage";
+import { ButtonStatesPage } from "@/pages/states/button/ButtonStatesPage";
 import { useGetMeQuery } from "@/store/apiSlice";
 import { clearUser, setUser } from "@/store/authSlice";
 import { useAppDispatch, useAppSelector } from "@/store/store";
@@ -46,6 +47,7 @@ export function App() {
   return (
     <TooltipProvider delayDuration={150}>
       <Routes>
+        <Route path="/states/button" element={<ButtonStatesPage />} />
         <Route
           path="/auth"
           element={

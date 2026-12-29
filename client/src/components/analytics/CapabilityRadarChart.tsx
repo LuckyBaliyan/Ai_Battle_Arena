@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { formatMs, formatNumber, formatPercent } from "@/lib/utils";
 import type { LlmCatalogItem, ModelMatrixItem } from "@/types/analytics.types";
 
@@ -122,20 +122,6 @@ export function CapabilityRadarChart({
     return () => ctx.revert();
   }, [radarItems]);
 
-  if (isLoading) {
-    return (
-      <Card className="h-full">
-        <CardHeader>
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-3.5 w-56" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-52 w-full" />
-        </CardContent>
-      </Card>
-    );
-  }
-
   const activeItem =
     radarItems.find((item) => item.model.model === hoveredModel) ?? null;
 
@@ -143,11 +129,24 @@ export function CapabilityRadarChart({
   const cy = 115;
   const radius = 78;
 
-  return (
-    <Card className="dash-reveal flex h-full flex-col justify-between">
+  const skeletonCard = (
+    <Card className="h-full">
       <CardHeader>
-        <CardTitle>Capability Footprint</CardTitle>
-        <CardDescription>
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-3.5 w-56" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-52 w-full" />
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <SkeletonReveal loading={isLoading} skeleton={skeletonCard} className="h-full">
+      <Card className="dash-reveal flex h-full flex-col justify-between">
+        <CardHeader>
+          <CardTitle>Capability Footprint</CardTitle>
+          <CardDescription>
           Normalized multi-metric profile across top models.
         </CardDescription>
       </CardHeader>
@@ -338,5 +337,6 @@ export function CapabilityRadarChart({
         )}
       </CardContent>
     </Card>
+    </SkeletonReveal>
   );
 }

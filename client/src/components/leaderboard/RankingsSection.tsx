@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from "lucide-react";
 import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import type {
   LeaderboardRow,
   LeaderboardSortKey,
@@ -289,21 +289,25 @@ export function RankingsSection({
       </div>
 
       {/* Fixed-Height Content Container (Zero Layout Shift) */}
-      {isLoading ? (
-        <Card className="relative min-h-[460px]">
-          <div className="space-y-3 p-5">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-12 w-full" />
-            ))}
-          </div>
-        </Card>
-      ) : rows.length === 0 ? (
-        <Card className="relative min-h-[460px]">
-          <div className="flex h-[460px] items-center justify-center p-6 text-xs text-muted-foreground">
-            No models match the active mode or filter criteria.
-          </div>
-        </Card>
-      ) : view === "table" ? (
+      <SkeletonReveal
+        loading={isLoading}
+        skeleton={
+          <Card className="relative min-h-[460px]">
+            <div className="space-y-3 p-5">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <Skeleton key={idx} className="h-12 w-full" />
+              ))}
+            </div>
+          </Card>
+        }
+      >
+        {rows.length === 0 ? (
+          <Card className="relative min-h-[460px]">
+            <div className="flex h-[460px] items-center justify-center p-6 text-xs text-muted-foreground">
+              No models match the active mode or filter criteria.
+            </div>
+          </Card>
+        ) : view === "table" ? (
         <div className="relative min-h-[460px]">
           <div className="relative min-h-0 overflow-hidden">
             <div
@@ -823,6 +827,7 @@ export function RankingsSection({
           </div>
         </Card>
       )}
+      </SkeletonReveal>
     </section>
   );
 }

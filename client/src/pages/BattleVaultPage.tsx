@@ -18,8 +18,9 @@ import {
 } from "lucide-react";
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
 import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatRelativeTime } from "@/lib/utils";
 import {
@@ -437,10 +438,13 @@ export function BattleVaultPage() {
 
             <Link
               to="/arena"
-              className="inline-flex h-8 min-w-[136px] items-center justify-center gap-1.5 rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              className={cn(
+                buttonVariants({ variant: "normal", size: "sm" }),
+                "h-8 min-w-[136px] gap-1.5 rounded-xl px-4 text-xs"
+              )}
             >
               <Plus className="h-3.5 w-3.5" />
-              New battle
+              <span>New battle</span>
             </Link>
           </div>
         </div>
@@ -562,21 +566,25 @@ export function BattleVaultPage() {
         </div>
 
         {/* Loading / Error / Content */}
-        {isRunsLoading ? (
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((col) => (
-              <div key={col} className="space-y-3">
-                <Skeleton className="h-6 w-36" />
-                <Skeleton className="h-40 w-full rounded-xl" />
-                <Skeleton className="h-40 w-full rounded-xl" />
-              </div>
-            ))}
-          </div>
-        ) : isRunsError ? (
-          <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive">
-            Failed to load your battle runs. Refresh or try again shortly.
-          </div>
-        ) : viewMode === "recent" ? (
+        <SkeletonReveal
+          loading={isRunsLoading}
+          skeleton={
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {[0, 1, 2, 3].map((col) => (
+                <div key={col} className="space-y-3">
+                  <Skeleton className="h-6 w-36" />
+                  <Skeleton className="h-40 w-full rounded-xl" />
+                  <Skeleton className="h-40 w-full rounded-xl" />
+                </div>
+              ))}
+            </div>
+          }
+        >
+          {isRunsError ? (
+            <div className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive">
+              Failed to load your battle runs. Refresh or try again shortly.
+            </div>
+          ) : viewMode === "recent" ? (
           /* Recent Kanban View directly on plain page background (max 5 per column + empty slot placeholders) */
           <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
             {VAULT_COLUMNS.map((col, colIndex) => {
@@ -976,6 +984,7 @@ export function BattleVaultPage() {
             </div>
           </div>
         )}
+        </SkeletonReveal>
       </main>
 
       {/* Delete Battle Confirmation Modal */}

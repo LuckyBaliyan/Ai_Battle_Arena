@@ -21,7 +21,8 @@ import { JudgeVerdict } from "@/components/arena/JudgeVerdict";
 import { MatchupSpecRail } from "@/components/arena/MatchupSpecRail";
 import { RecentRunsDrawer } from "@/components/arena/RecentRunsDrawer";
 import { WinnerHeader } from "@/components/arena/WinnerHeader";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   ARENA_PRESETS,
   REASONING_PROMPTS,
@@ -784,21 +785,26 @@ export function ArenaPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
+            <Button
               ref={recentTriggerRef}
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setDrawerOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
+              className="h-8 gap-1.5 rounded-xl text-xs"
             >
               <span>Recent runs</span>
               <span className="font-mono tabular-nums text-muted-foreground">
                 ({recentRunsRes?.data?.length ?? 0})
               </span>
-            </button>
+            </Button>
 
             <Link
               to="/arena/vault"
-              className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "h-8 gap-1 rounded-xl text-xs"
+              )}
             >
               <span>Battle Vault</span>
               <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />

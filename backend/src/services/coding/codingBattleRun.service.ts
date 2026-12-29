@@ -95,6 +95,7 @@ export async function createInitialCodingBattleRun(params: {
 }
 
 export async function finalizeCodingBattleRun(params: {
+      userId?: string | null;
       runId: string;
       payload: CodingBattleRunPayload;
       problemMeta?: {
@@ -114,11 +115,16 @@ export async function finalizeCodingBattleRun(params: {
             }>;
       };
 }) {
-      const { runId, payload, problemMeta } = params;
+      const { userId, runId, payload, problemMeta } = params;
+      const normalizedUserId = toObjectIdOrNull(userId);
 
       return BattleRun.findOneAndUpdate(
             { runId },
             {
+                  $setOnInsert: {
+                        userId: normalizedUserId,
+                        runId,
+                  },
                   $set: {
                         prompt: payload.prompt,
                         mode: "coding" as const,
@@ -153,7 +159,7 @@ export async function finalizeCodingBattleRun(params: {
                         completedAt: new Date(),
                   },
             },
-            { returnDocument: "after" }
+            { upsert: true, returnDocument: "after" }
       );
 }
 

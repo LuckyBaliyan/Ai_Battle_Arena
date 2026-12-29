@@ -2,7 +2,6 @@ import crypto from "crypto";
 import type { Request, Response } from "express";
 import graphCodingInvoke, { type CodingGraphEvent } from "../../../services/graphs/codingGraph.ai.service.js";
 import {
-      createInitialCodingBattleRun,
       deleteCodingBattleRun,
       finalizeCodingBattleRun,
 } from "../../../services/coding/codingBattleRun.service.js";
@@ -72,41 +71,19 @@ export async function streamCodingBattle(req: Request, res: Response) {
 
       let clientAborted = false;
 
-      res.on("close", () => {
+      const onClientDisconnect = () => {
             if (!sseRes.writableFinished && !sseRes.writableEnded) {
                   clientAborted = true;
                   console.warn(`[SSE ${runId}] Client response stream closed early`);
             }
             clearInterval(heartbeat);
-      });
+      };
+
+      req.on("aborted", onClientDisconnect);
+      res.on("close", onClientDisconnect);
 
       try {
-            await createInitialCodingBattleRun({
-                  userId,
-                  runId,
-                  prompt: promptSummary,
-                  model_1,
-                  model_2,
-                  judgeModel,
-                  scenarioId: normalizedProblem.scenarioId,
-                  category: normalizedProblem.category,
-                  isBenchmark: normalizedProblem.isBenchmark,
-                  swapGroupId: normalizedProblem.swapGroupId,
-                  positionSwapped: normalizedProblem.positionSwapped,
-                  language: normalizedLanguage,
-                  entrypoint: normalizedProblem.entrypoint,
-                  title: normalizedProblem.title,
-                  sourceUrl: normalizedProblem.sourceUrl,
-                  difficulty: normalizedProblem.difficulty,
-                  timeLimitMs: normalizedProblem.timeLimitMs,
-                  memoryLimitMb: normalizedProblem.memoryLimitMb,
-                  testCases: Array.isArray(normalizedProblem.testCases)
-                        ? normalizedProblem.testCases
-                        : [],
-            });
-
             if (clientAborted) {
-                  await deleteCodingBattleRun(runId);
                   return;
             }
 
@@ -156,6 +133,7 @@ export async function streamCodingBattle(req: Request, res: Response) {
             }
 
             await finalizeCodingBattleRun({
+                  userId,
                   runId,
                   payload,
                   problemMeta: {
@@ -218,6 +196,8 @@ export async function streamCodingBattle(req: Request, res: Response) {
                   error: message,
             });
       } finally {
+            req.off("aborted", onClientDisconnect);
+            res.off("close", onClientDisconnect);
             clearInterval(heartbeat);
             if (!sseRes.writableEnded && !sseRes.destroyed) {
                   sseRes.end();

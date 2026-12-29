@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { formatNumber } from "@/lib/utils";
 import type { ActivityHeatmapData, AnalyticsData } from "@/types/analytics.types";
 
@@ -104,35 +104,45 @@ export function ActivityHeatmapCard({
     return buildHeatmapColumns(data?.activityHeatmap?.days ?? []);
   }, [data?.activityHeatmap?.days]);
 
-  if (isLoading || !data) {
-    return (
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-3.5 w-64" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-28 w-full" />
-        </CardContent>
-      </Card>
-    );
-  }
+  const skeletonCard = (
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-3.5 w-64" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-28 w-full" />
+      </CardContent>
+    </Card>
+  );
 
-  if (scope === "global" || !data.activityHeatmap) {
-    const activeModels = data.modelMatrix?.length ?? 0;
-    return (
-      <Card className="dash-reveal">
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Globe className="h-4 w-4 text-primary" />
-              <span>Global Arena Activity</span>
-            </CardTitle>
-            <CardDescription>
-              Platform-wide evaluation volume across all registered models.
-            </CardDescription>
-          </div>
-          <div className="font-mono-nums flex flex-wrap gap-4 text-xs">
+  const renderContent = () => {
+    if (!data) {
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle>Activity Heatmap</CardTitle>
+            <CardDescription>No activity data available.</CardDescription>
+          </CardHeader>
+        </Card>
+      );
+    }
+
+    if (scope === "global" || !data.activityHeatmap) {
+      const activeModels = data.modelMatrix?.length ?? 0;
+      return (
+        <Card className="dash-reveal">
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-primary" />
+                <span>Global Arena Activity</span>
+              </CardTitle>
+              <CardDescription>
+                Platform-wide evaluation volume across all registered models.
+              </CardDescription>
+            </div>
+            <div className="font-mono-nums flex flex-wrap gap-4 text-xs">
             <div>
               <span className="text-muted-foreground">Runs: </span>
               <span className="font-semibold text-foreground">
@@ -260,5 +270,12 @@ export function ActivityHeatmapCard({
         </div>
       </CardContent>
     </Card>
+    );
+  };
+
+  return (
+    <SkeletonReveal loading={isLoading} skeleton={skeletonCard}>
+      {renderContent()}
+    </SkeletonReveal>
   );
 }

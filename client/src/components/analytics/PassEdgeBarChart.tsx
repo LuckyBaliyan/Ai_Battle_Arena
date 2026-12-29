@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { formatPercent } from "@/lib/utils";
 import type { CodingStatsSummary } from "./analyticsTypesLocal";
 import type { ModelMatrixItem } from "@/types/analytics.types";
@@ -58,22 +58,21 @@ export function PassEdgeBarChart({
     return () => ctx.revert();
   }, [codingModels]);
 
-  if (isLoading) {
-    return (
-      <Card className="h-full">
-        <CardHeader>
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-3.5 w-52" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-44 w-full" />
-        </CardContent>
-      </Card>
-    );
-  }
+  const skeletonCard = (
+    <Card className="h-full">
+      <CardHeader>
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-3.5 w-52" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-44 w-full" />
+      </CardContent>
+    </Card>
+  );
 
   return (
-    <Card className="dash-reveal flex h-full flex-col justify-between">
+    <SkeletonReveal loading={isLoading} skeleton={skeletonCard} className="h-full">
+      <Card className="dash-reveal flex h-full flex-col justify-between">
       <CardHeader>
         <CardTitle>Pass vs. Edge-Case Rate</CardTitle>
         <CardDescription>
@@ -151,5 +150,6 @@ export function PassEdgeBarChart({
         </div>
       </CardContent>
     </Card>
+    </SkeletonReveal>
   );
 }

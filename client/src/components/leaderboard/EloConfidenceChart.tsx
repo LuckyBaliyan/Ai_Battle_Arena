@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import type { LeaderboardMode, LeaderboardRow } from "@/lib/leaderboardAdapter";
 import { formatNumber } from "@/lib/utils";
 import type { LlmCatalogItem } from "@/types/analytics.types";
@@ -181,21 +181,20 @@ export function EloConfidenceChart({
     [rows, mode, entityView]
   );
 
-  if (isLoading) {
-    return (
-      <div className="min-h-[260px] p-5">
-        <Skeleton className="mb-4 h-4 w-56" />
-        <Skeleton className="h-[200px] w-full" />
-      </div>
-    );
-  }
-
   const { title, metricMode, points, minVal, maxVal, midVal, formatTick } =
     resolved;
   const span = Math.max(1, maxVal - minVal);
 
-  return (
+  const skeletonChart = (
     <div className="min-h-[260px] p-5">
+      <Skeleton className="mb-4 h-4 w-56" />
+      <Skeleton className="h-[200px] w-full" />
+    </div>
+  );
+
+  return (
+    <SkeletonReveal loading={isLoading} skeleton={skeletonChart}>
+      <div className="min-h-[260px] p-5">
       <div className="mb-4 flex items-center justify-between">
         <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
           {title}
@@ -293,6 +292,7 @@ export function EloConfidenceChart({
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </SkeletonReveal>
   );
 }

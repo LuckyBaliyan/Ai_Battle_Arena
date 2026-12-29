@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import {
   buildGlobalModeBreakdown,
   type BreakdownMode,
@@ -48,19 +48,17 @@ export function GlobalModeBreakdownCard({
     [analytics, runs]
   );
 
-  if (isLoading || !analytics) {
-    return (
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-5 w-56" />
-          <Skeleton className="h-3.5 w-72" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-64 w-full" />
-        </CardContent>
-      </Card>
-    );
-  }
+  const skeletonCard = (
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-5 w-56" />
+        <Skeleton className="h-3.5 w-72" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-64 w-full" />
+      </CardContent>
+    </Card>
+  );
 
   const active = breakdown.modes[selectedMode];
   const modeSlices: Array<{
@@ -99,7 +97,16 @@ export function GlobalModeBreakdownCard({
   let cumulativeOffset = 0;
 
   return (
-    <Card className="dash-reveal">
+    <SkeletonReveal loading={isLoading} skeleton={skeletonCard}>
+      {!analytics ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Mode &amp; Outcome Breakdown</CardTitle>
+            <CardDescription>No global breakdown data available.</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : (
+        <Card className="dash-reveal">
       <CardHeader className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>Mode &amp; Outcome Breakdown</CardTitle>
@@ -477,5 +484,7 @@ export function GlobalModeBreakdownCard({
         </div>
       </CardContent>
     </Card>
+      )}
+    </SkeletonReveal>
   );
 }

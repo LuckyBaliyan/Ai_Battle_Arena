@@ -67,7 +67,7 @@ export function AnalyticsDashboardPage() {
   const shouldSkipUserQuery = scope === "user" && !user;
 
   const {
-    data: analyticsRes,
+    currentData: analyticsCurrentRes,
     isLoading: isAnalyticsLoading,
     isFetching: isAnalyticsFetching,
     isError: isAnalyticsError,
@@ -81,8 +81,9 @@ export function AnalyticsDashboardPage() {
   );
 
   const {
-    data: runsRes,
+    currentData: runsCurrentRes,
     isLoading: isRunsLoading,
+    isFetching: isRunsFetching,
     refetch: refetchRuns,
   } = useGetRecentRunsQuery(
     {
@@ -93,7 +94,7 @@ export function AnalyticsDashboardPage() {
     { skip: shouldSkipUserQuery }
   );
 
-  const { data: globalRunsRes } = useGetRecentRunsQuery(
+  const { currentData: globalRunsRes } = useGetRecentRunsQuery(
     {
       scope: "global",
       limit: 200,
@@ -102,11 +103,17 @@ export function AnalyticsDashboardPage() {
     { skip: scope !== "global" }
   );
 
+  // Show skeletons on initial load or when switching to an uncached scope/benchmark filter.
+  const isAnalyticsPending =
+    isAnalyticsLoading || (isAnalyticsFetching && analyticsCurrentRes === undefined);
+  const isRunsPending =
+    isRunsLoading || (isRunsFetching && runsCurrentRes === undefined);
+
   const { data: llmsRes } = useGetLlmsQuery();
   const catalog = llmsRes?.models;
 
   const analytics = useMemo(() => {
-    const raw = analyticsRes?.data;
+    const raw = analyticsCurrentRes?.data;
     if (!raw) return undefined;
     return {
       ...raw,
@@ -119,17 +126,17 @@ export function AnalyticsDashboardPage() {
         ),
       },
     };
-  }, [analyticsRes?.data, catalog]);
+  }, [analyticsCurrentRes?.data, catalog]);
 
   const recentRuns = useMemo(() => {
-    const rawRuns = runsRes?.data;
+    const rawRuns = runsCurrentRes?.data;
     if (!rawRuns) return undefined;
     return rawRuns.map((run) => ({
       ...run,
       model_1: resolveModelName(run.model_1, catalog),
       model_2: resolveModelName(run.model_2, catalog),
     }));
-  }, [runsRes?.data, catalog]);
+  }, [runsCurrentRes?.data, catalog]);
 
   // Runs a subtle GSAP staggered entrance reveal for dashboard cards when data loads.
   useEffect(() => {
@@ -288,7 +295,7 @@ export function AnalyticsDashboardPage() {
         {/* 1. KPI Summary Strip */}
         <KpiStrip
           data={analytics}
-          isLoading={isAnalyticsLoading}
+          isLoading={isAnalyticsPending}
           scope={scope}
         />
 
@@ -297,12 +304,12 @@ export function AnalyticsDashboardPage() {
           <GlobalModeBreakdownCard
             analytics={analytics}
             runs={globalRunsRes?.data}
-            isLoading={isAnalyticsLoading}
+            isLoading={isAnalyticsPending}
           />
         ) : (
           <ActivityHeatmapCard
             data={analytics}
-            isLoading={isAnalyticsLoading}
+            isLoading={isAnalyticsPending}
             scope={scope}
           />
         )}
@@ -313,14 +320,14 @@ export function AnalyticsDashboardPage() {
             <ModelTrendsChart
               models={analytics?.modelMatrix}
               catalog={catalog}
-              isLoading={isAnalyticsLoading}
+              isLoading={isAnalyticsPending}
             />
           </div>
           <div className="lg:col-span-5">
             <CapabilityRadarChart
               models={analytics?.modelMatrix}
               catalog={catalog}
-              isLoading={isAnalyticsLoading}
+              isLoading={isAnalyticsPending}
             />
           </div>
         </div>
@@ -330,7 +337,7 @@ export function AnalyticsDashboardPage() {
           <PassEdgeBarChart
             models={analytics?.modelMatrix}
             codingStats={analytics?.codingStats}
-            isLoading={isAnalyticsLoading}
+            isLoading={isAnalyticsPending}
           />
           <VerbosityStabilityCard
             verbosityStats={analytics?.verbosityStats}
@@ -338,7 +345,7 @@ export function AnalyticsDashboardPage() {
             scenarioStability={analytics?.scenarioStability}
             suspiciousPassRuns={analytics?.codingStats?.suspiciousPassRuns ?? 0}
             leakDetectedRuns={analytics?.codingStats?.leakDetectedRuns ?? 0}
-            isLoading={isAnalyticsLoading}
+            isLoading={isAnalyticsPending}
           />
           <EvaluationMixDonut
             totalRunsAnalyzed={analytics?.totalRunsAnalyzed ?? 0}
@@ -349,7 +356,7 @@ export function AnalyticsDashboardPage() {
             avgSandboxRuntimeMs={
               analytics?.codingStats?.avgSandboxRuntimeMs ?? null
             }
-            isLoading={isAnalyticsLoading}
+            isLoading={isAnalyticsPending}
           />
         </div>
 
@@ -358,8 +365,8 @@ export function AnalyticsDashboardPage() {
           models={analytics?.modelMatrix}
           runs={recentRuns}
           catalog={catalog}
-          isAnalyticsLoading={isAnalyticsLoading}
-          isRunsLoading={isRunsLoading}
+          isAnalyticsLoading={isAnalyticsPending}
+          isRunsLoading={isRunsPending}
         />
       </main>
     </div>

@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
   buildLeaderboardSnapshot,
@@ -356,51 +356,54 @@ export function LeaderboardPage() {
                 </span>
                 <Info className="h-3 w-3 opacity-60" />
               </div>
-              {isAnalyticsLoading ? (
-                <Skeleton className="mt-2 h-6 w-40" />
-              ) : topElo && topElo.elo !== null ? (
-                <>
-                  <div className="mt-2 flex items-center gap-2">
-                    <ModelProviderBadge
-                      modelName={topElo.model}
-                      catalog={catalog}
-                      size="md"
-                    />
-                    <span className="font-heading truncate text-xl font-bold text-foreground">
-                      {topElo.model}
-                    </span>
-                  </div>
-                  <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
-                    {formatNumber(topElo.elo)} Elo
-                    {eloLeadPts !== null && eloLeadPts > 0
-                      ? `. ${formatDeltaPts(eloLeadPts)} pts above rank 2.`
-                      : "."}
+              <SkeletonReveal
+                loading={isAnalyticsLoading}
+                skeleton={<Skeleton className="mt-2 h-6 w-40" />}
+              >
+                {topElo && topElo.elo !== null ? (
+                  <>
+                    <div className="mt-2 flex items-center gap-2">
+                      <ModelProviderBadge
+                        modelName={topElo.model}
+                        catalog={catalog}
+                        size="md"
+                      />
+                      <span className="font-heading truncate text-xl font-bold text-foreground">
+                        {topElo.model}
+                      </span>
+                    </div>
+                    <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
+                      {formatNumber(topElo.elo)} Elo
+                      {eloLeadPts !== null && eloLeadPts > 0
+                        ? `. ${formatDeltaPts(eloLeadPts)} pts above rank 2.`
+                        : "."}
+                    </p>
+                  </>
+                ) : topElo && topElo.judgeScore !== null ? (
+                  <>
+                    <div className="mt-2 flex items-center gap-2">
+                      <ModelProviderBadge
+                        modelName={topElo.model}
+                        catalog={catalog}
+                        size="md"
+                      />
+                      <span className="font-heading truncate text-xl font-bold text-foreground">
+                        {topElo.model}
+                      </span>
+                    </div>
+                    <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
+                      {topElo.judgeScore.toFixed(1)} / 10 Judge ·{" "}
+                      {topElo.winRate.toFixed(1)}% win rate
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {mode === "reasoning"
+                      ? "0 runs · Pending export"
+                      : "No ratings in this mode."}
                   </p>
-                </>
-              ) : topElo && topElo.judgeScore !== null ? (
-                <>
-                  <div className="mt-2 flex items-center gap-2">
-                    <ModelProviderBadge
-                      modelName={topElo.model}
-                      catalog={catalog}
-                      size="md"
-                    />
-                    <span className="font-heading truncate text-xl font-bold text-foreground">
-                      {topElo.model}
-                    </span>
-                  </div>
-                  <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
-                    {topElo.judgeScore.toFixed(1)} / 10 Judge ·{" "}
-                    {topElo.winRate.toFixed(1)}% win rate
-                  </p>
-                </>
-              ) : (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {mode === "reasoning"
-                    ? "0 runs · Pending export"
-                    : "No ratings in this mode."}
-                </p>
-              )}
+                )}
+              </SkeletonReveal>
             </div>
 
             {/* BEST CODING PASS */}
@@ -409,32 +412,35 @@ export function LeaderboardPage() {
                 <span>BEST CODING PASS</span>
                 <Info className="h-3 w-3 opacity-60" />
               </div>
-              {isAnalyticsLoading ? (
-                <Skeleton className="mt-2 h-6 w-40" />
-              ) : bestCodingPass && bestCodingPass.passRate !== null ? (
-                <>
-                  <div className="mt-2 flex items-center gap-2">
-                    <ModelProviderBadge
-                      modelName={bestCodingPass.model}
-                      catalog={catalog}
-                      size="md"
-                    />
-                    <span className="font-heading truncate text-xl font-bold text-foreground">
-                      {bestCodingPass.model}
-                    </span>
-                  </div>
-                  <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
-                    {bestCodingPass.passRate.toFixed(2)} pass rate · Edge{" "}
-                    {bestCodingPass.edgeCasePassRate !== null
-                      ? bestCodingPass.edgeCasePassRate.toFixed(2)
-                      : "—"}
+              <SkeletonReveal
+                loading={isAnalyticsLoading}
+                skeleton={<Skeleton className="mt-2 h-6 w-40" />}
+              >
+                {bestCodingPass && bestCodingPass.passRate !== null ? (
+                  <>
+                    <div className="mt-2 flex items-center gap-2">
+                      <ModelProviderBadge
+                        modelName={bestCodingPass.model}
+                        catalog={catalog}
+                        size="md"
+                      />
+                      <span className="font-heading truncate text-xl font-bold text-foreground">
+                        {bestCodingPass.model}
+                      </span>
+                    </div>
+                    <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
+                      {bestCodingPass.passRate.toFixed(2)} pass rate · Edge{" "}
+                      {bestCodingPass.edgeCasePassRate !== null
+                        ? bestCodingPass.edgeCasePassRate.toFixed(2)
+                        : "—"}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Not applicable in {mode} mode.
                   </p>
-                </>
-              ) : (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Not applicable in {mode} mode.
-                </p>
-              )}
+                )}
+              </SkeletonReveal>
             </div>
 
             {/* FASTEST VERIFIED */}
@@ -443,30 +449,33 @@ export function LeaderboardPage() {
                 <span>FASTEST VERIFIED</span>
                 <Info className="h-3 w-3 opacity-60" />
               </div>
-              {isAnalyticsLoading ? (
-                <Skeleton className="mt-2 h-6 w-40" />
-              ) : fastestVerified ? (
-                <>
-                  <div className="mt-2 flex items-center gap-2">
-                    <ModelProviderBadge
-                      modelName={fastestVerified.model}
-                      catalog={catalog}
-                      size="md"
-                    />
-                    <span className="font-heading truncate text-xl font-bold text-foreground">
-                      {fastestVerified.model}
-                    </span>
-                  </div>
-                  <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
-                    {formatSec(fastestVerified.meanLatencyMs)} E2E · Gen{" "}
-                    {formatSec(fastestVerified.genLatencyMs)}
+              <SkeletonReveal
+                loading={isAnalyticsLoading}
+                skeleton={<Skeleton className="mt-2 h-6 w-40" />}
+              >
+                {fastestVerified ? (
+                  <>
+                    <div className="mt-2 flex items-center gap-2">
+                      <ModelProviderBadge
+                        modelName={fastestVerified.model}
+                        catalog={catalog}
+                        size="md"
+                      />
+                      <span className="font-heading truncate text-xl font-bold text-foreground">
+                        {fastestVerified.model}
+                      </span>
+                    </div>
+                    <p className="editorial-reveal mt-1 text-xs tabular-nums text-muted-foreground">
+                      {formatSec(fastestVerified.meanLatencyMs)} E2E · Gen{" "}
+                      {formatSec(fastestVerified.genLatencyMs)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    No verified latency samples yet.
                   </p>
-                </>
-              ) : (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  No verified latency samples yet.
-                </p>
-              )}
+                )}
+              </SkeletonReveal>
             </div>
           </div>
 

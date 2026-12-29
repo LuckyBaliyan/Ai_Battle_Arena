@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import type { LeaderboardMode, LeaderboardRow } from "@/lib/leaderboardAdapter";
 import { formatNumber } from "@/lib/utils";
 import type { LlmCatalogItem } from "@/types/analytics.types";
@@ -131,20 +131,24 @@ export function LeaderboardHeroBand({
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="divide-y divide-border border-t border-border">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div key={idx} className="py-3">
-                <Skeleton className="h-9 w-full" />
-              </div>
-            ))}
-          </div>
-        ) : featuredRows.length === 0 ? (
-          <div className="flex h-[156px] items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-            No ranked models in {MODE_DISPLAY[mode]} yet.
-          </div>
-        ) : (
-          <div className="divide-y divide-border border-t border-b border-border">
+        <SkeletonReveal
+          loading={isLoading}
+          skeleton={
+            <div className="divide-y divide-border border-t border-border">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div key={idx} className="py-3">
+                  <Skeleton className="h-9 w-full" />
+                </div>
+              ))}
+            </div>
+          }
+        >
+          {featuredRows.length === 0 ? (
+            <div className="flex h-[156px] items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
+              No ranked models in {MODE_DISPLAY[mode]} yet.
+            </div>
+          ) : (
+            <div className="divide-y divide-border border-t border-b border-border">
             {featuredRows.map((row, idx) => {
               const isHighlighted = idx === activeIndex;
               return (
@@ -194,8 +198,9 @@ export function LeaderboardHeroBand({
                 </button>
               );
             })}
-          </div>
-        )}
+            </div>
+          )}
+        </SkeletonReveal>
       </div>
     </section>
   );

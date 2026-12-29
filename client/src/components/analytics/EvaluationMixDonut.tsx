@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { formatMs, formatNumber } from "@/lib/utils";
 
 interface EvaluationMixDonutProps {
@@ -74,30 +74,29 @@ export function EvaluationMixDonut({
     return () => ctx.revert();
   }, [totalRunsAnalyzed, codingRunsCount, standardRunsCount]);
 
-  if (isLoading) {
-    return (
-      <Card className="h-full">
-        <CardHeader>
-          <Skeleton className="h-5 w-36" />
-          <Skeleton className="h-3.5 w-52" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-44 w-full" />
-        </CardContent>
-      </Card>
-    );
-  }
-
   let cumulativeOffset = 0;
 
-  return (
-    <Card className="dash-reveal flex h-full flex-col justify-between">
+  const skeletonCard = (
+    <Card className="h-full">
       <CardHeader>
-        <CardTitle>Evaluation Mix</CardTitle>
-        <CardDescription>
-          Breakdown of analyzed runs by evaluation track.
-        </CardDescription>
+        <Skeleton className="h-5 w-36" />
+        <Skeleton className="h-3.5 w-52" />
       </CardHeader>
+      <CardContent>
+        <Skeleton className="h-44 w-full" />
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <SkeletonReveal loading={isLoading} skeleton={skeletonCard} className="h-full">
+      <Card className="dash-reveal flex h-full flex-col justify-between">
+        <CardHeader>
+          <CardTitle>Evaluation Mix</CardTitle>
+          <CardDescription>
+            Breakdown of analyzed runs by evaluation track.
+          </CardDescription>
+        </CardHeader>
 
       <CardContent className="flex flex-1 flex-col justify-between">
         <div className="flex items-center justify-center py-2">
@@ -177,5 +176,6 @@ export function EvaluationMixDonut({
         </div>
       </CardContent>
     </Card>
+    </SkeletonReveal>
   );
 }

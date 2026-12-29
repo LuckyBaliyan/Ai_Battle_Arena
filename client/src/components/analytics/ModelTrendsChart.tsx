@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatMs, formatNumber, formatPercent } from "@/lib/utils";
 import type { LlmCatalogItem, ModelMatrixItem } from "@/types/analytics.types";
@@ -171,22 +171,21 @@ export function ModelTrendsChart({
     return () => ctx.revert();
   }, [seriesData]);
 
-  if (isLoading) {
-    return (
-      <Card className="h-full">
-        <CardHeader>
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-3.5 w-64" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-52 w-full" />
-        </CardContent>
-      </Card>
-    );
-  }
+  const skeletonCard = (
+    <Card className="h-full">
+      <CardHeader>
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-3.5 w-64" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-52 w-full" />
+      </CardContent>
+    </Card>
+  );
 
   return (
-    <Card className="dash-reveal flex h-full flex-col justify-between">
+    <SkeletonReveal loading={isLoading} skeleton={skeletonCard} className="h-full">
+      <Card className="dash-reveal flex h-full flex-col justify-between">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <CardTitle>Model Evaluation Trends</CardTitle>
@@ -295,5 +294,6 @@ export function ModelTrendsChart({
         )}
       </CardContent>
     </Card>
+    </SkeletonReveal>
   );
 }

@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -82,59 +82,68 @@ export function TopModelsAndBattles({
             Ranked by Coding Elo in active scope.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {isAnalyticsLoading ? (
-            Array.from({ length: 3 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-16 w-full" />
-            ))
-          ) : top3.length === 0 ? (
-            <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-              No ranked models in this scope yet.
-            </div>
-          ) : (
-            top3.map((item, idx) => (
-              <div
-                key={item.model}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 px-3.5 py-3"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="font-mono-nums flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-xs font-semibold text-foreground">
-                    #{idx + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <ModelProviderBadge
-                        modelName={item.model}
-                        catalog={catalog}
-                        size="md"
-                      />
-                      <p className="truncate text-xs font-semibold text-foreground">
-                        {item.model}
+        <CardContent>
+          <SkeletonReveal
+            loading={isAnalyticsLoading}
+            skeleton={
+              <div className="space-y-3">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <Skeleton key={idx} className="h-16 w-full" />
+                ))}
+              </div>
+            }
+          >
+            {top3.length === 0 ? (
+              <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
+                No ranked models in this scope yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {top3.map((item, idx) => (
+                  <div
+                    key={item.model}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 px-3.5 py-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="font-mono-nums flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-xs font-semibold text-foreground">
+                        #{idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <ModelProviderBadge
+                            modelName={item.model}
+                            catalog={catalog}
+                            size="md"
+                          />
+                          <p className="truncate text-xs font-semibold text-foreground">
+                            {item.model}
+                          </p>
+                        </div>
+                        <p className="font-mono-nums mt-0.5 text-[11px] text-muted-foreground">
+                          Win {formatPercent(item.winRate, false, 1)} · Pass{" "}
+                          {formatPercent(item.avgPassRate, true, 1)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="font-mono-nums shrink-0 text-right">
+                      <p className="text-sm font-bold text-foreground">
+                        {item.codingElo !== null
+                          ? formatNumber(item.codingElo)
+                          : "—"}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Judge{" "}
+                        {item.avgCodingJudgeScore !== null
+                          ? item.avgCodingJudgeScore.toFixed(1)
+                          : "—"}
                       </p>
                     </div>
-                    <p className="font-mono-nums mt-0.5 text-[11px] text-muted-foreground">
-                      Win {formatPercent(item.winRate, false, 1)} · Pass{" "}
-                      {formatPercent(item.avgPassRate, true, 1)}
-                    </p>
                   </div>
-                </div>
-
-                <div className="font-mono-nums shrink-0 text-right">
-                  <p className="text-sm font-bold text-foreground">
-                    {item.codingElo !== null
-                      ? formatNumber(item.codingElo)
-                      : "—"}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Judge{" "}
-                    {item.avgCodingJudgeScore !== null
-                      ? item.avgCodingJudgeScore.toFixed(1)
-                      : "—"}
-                  </p>
-                </div>
+                ))}
               </div>
-            ))
-          )}
+            )}
+          </SkeletonReveal>
         </CardContent>
       </Card>
 
@@ -147,18 +156,22 @@ export function TopModelsAndBattles({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isRunsLoading ? (
-            <div className="space-y-2.5">
-              {Array.from({ length: 5 }).map((_, idx) => (
-                <Skeleton key={idx} className="h-10 w-full" />
-              ))}
-            </div>
-          ) : !runs || runs.length === 0 ? (
-            <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-              No recent battles found for this filter.
-            </div>
-          ) : (
-            <Table>
+          <SkeletonReveal
+            loading={isRunsLoading}
+            skeleton={
+              <div className="space-y-2.5">
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <Skeleton key={idx} className="h-10 w-full" />
+                ))}
+              </div>
+            }
+          >
+            {!runs || runs.length === 0 ? (
+              <div className="flex h-40 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
+                No recent battles found for this filter.
+              </div>
+            ) : (
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Problem</TableHead>
@@ -218,7 +231,8 @@ export function TopModelsAndBattles({
                 ))}
               </TableBody>
             </Table>
-          )}
+            )}
+          </SkeletonReveal>
         </CardContent>
       </Card>
     </div>

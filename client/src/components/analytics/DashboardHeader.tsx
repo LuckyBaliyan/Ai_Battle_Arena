@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { LogOut, Menu, Moon, Sun, User, X } from "lucide-react";
 import { CodeArenaLogo } from "@/components/shared/CodeArenaLogo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { useLogoutMutation } from "@/store/apiSlice";
 import { clearUser } from "@/store/authSlice";
@@ -40,6 +41,7 @@ export function DashboardHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   // Closes the profile popover or mobile nav when clicking outside or pressing Escape.
   useEffect(() => {
@@ -104,12 +106,21 @@ export function DashboardHeader() {
                   key={item.label}
                   to={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${isActive
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                    }`}
+                  className="nav-link-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
-                  {item.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      aria-hidden="true"
+                      transition={
+                        prefersReducedMotion
+                          ? { duration: 0 }
+                          : { duration: 0.22, ease: [0.23, 1, 0.32, 1] }
+                      }
+                      className="nav-active-pill pointer-events-none absolute inset-0 rounded-full"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
                 </Link>
               );
             })}
@@ -133,7 +144,7 @@ export function DashboardHeader() {
 
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={() => dispatch(toggleTheme())}
             aria-label={
@@ -142,7 +153,7 @@ export function DashboardHeader() {
             title={
               theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
             }
-            className="rounded-full"
+            className="nav-theme-toggle rounded-full"
           >
             {theme === "dark" ? (
               <Sun className="h-4 w-4" />
@@ -159,10 +170,12 @@ export function DashboardHeader() {
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 aria-label="Open account menu"
-                className="cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <Avatar className="transition-transform hover:scale-105">
-                  <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+                <Avatar className="h-8 w-8 shadow-none">
+                  <AvatarFallback className="text-xs">
+                    {getInitials(user.name)}
+                  </AvatarFallback>
                 </Avatar>
               </button>
 
@@ -175,7 +188,7 @@ export function DashboardHeader() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -6, scale: 0.97 }}
                     transition={{ duration: 0.18, ease: "easeOut" }}
-                    className="absolute right-0 mt-2 w-60 origin-top-right rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-lg"
+                    className="absolute right-0 top-full z-50 mt-2 translate-x-6 w-60 origin-top-right rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-lg"
                   >
                     <div className="px-1 py-1">
                       <p className="truncate text-xs font-semibold text-foreground">
@@ -239,11 +252,10 @@ export function DashboardHeader() {
                     to={item.href}
                     onClick={() => setMobileNavOpen(false)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                      isActive
-                        ? "bg-muted text-foreground"
-                        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                    }`}
+                    className={cn(
+                      "nav-link-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                      isActive && "nav-active-pill"
+                    )}
                   >
                     {item.label}
                   </Link>

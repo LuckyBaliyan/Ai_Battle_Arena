@@ -1,5 +1,5 @@
-import { CircleStop, RotateCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { RotateCcw } from "lucide-react";
+import { Button, RadialSpinner } from "@/components/ui/button";
 import type { ArenaMode, ArenaPipelineStages, StageStatus } from "@/types/arena.types";
 
 interface ArenaRunBarProps {
@@ -109,19 +109,22 @@ export function ArenaRunBar({
 
           {status === "running" ? (
             <Button
+              key="cancel"
               type="button"
               size="sm"
-              variant="outline"
+              variant="destructive"
               onClick={onCancel}
-              className="h-8 gap-1.5 rounded-xl border-border bg-background/80 px-3 text-xs font-medium text-foreground transition-all duration-150 hover:border-destructive/45 hover:bg-destructive/10 hover:text-destructive active:scale-[0.97]"
+              className="h-8 gap-1.5 rounded-xl px-3 text-xs font-medium"
             >
-              <CircleStop className="h-3.5 w-3.5 text-destructive" />
+              <RadialSpinner className="h-3.5 w-3.5 shrink-0" />
               <span>Cancel</span>
             </Button>
           ) : (
             <Button
+              key="run-again"
               type="button"
               size="sm"
+              variant="normal"
               onClick={onRunAgain}
               className="h-8 rounded-xl"
             >
