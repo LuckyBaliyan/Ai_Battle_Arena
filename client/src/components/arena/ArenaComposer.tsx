@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -95,6 +95,78 @@ Include all sample test cases plus 2 edge cases (with "isEdgeCase": true, "sourc
 
 Problem:
 <PASTE PROBLEM HERE>`;
+
+// Renders a scrollable textarea with hidden scrollbars, vertical-only resize, and top/bottom overflow fades.
+const ArenaScrollTextarea = forwardRef<
+  HTMLTextAreaElement,
+  React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
+    invalid?: boolean;
+    shellClassName?: string;
+  }
+>(function ArenaScrollTextarea(
+  { className, shellClassName, invalid, value, onScroll, onInput, ...props },
+  forwardedRef
+) {
+  const innerRef = useRef<HTMLTextAreaElement | null>(null);
+  const [fadeTop, setFadeTop] = useState(false);
+  const [fadeBottom, setFadeBottom] = useState(false);
+
+  const syncFades = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    setFadeTop(el.scrollTop > 4);
+    setFadeBottom(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+  }, []);
+
+  const setRefs = useCallback(
+    (node: HTMLTextAreaElement | null) => {
+      innerRef.current = node;
+      if (typeof forwardedRef === "function") {
+        forwardedRef(node);
+      } else if (forwardedRef) {
+        forwardedRef.current = node;
+      }
+      syncFades(node);
+    },
+    [forwardedRef, syncFades]
+  );
+
+  useEffect(() => {
+    syncFades(innerRef.current);
+  }, [value, syncFades]);
+
+  return (
+    <div
+      data-invalid={invalid ? "true" : undefined}
+      className={`arena-textarea-shell ${shellClassName ?? ""}`}
+    >
+      <textarea
+        ref={setRefs}
+        data-lenis-prevent
+        value={value}
+        onScroll={(e) => {
+          syncFades(e.currentTarget);
+          onScroll?.(e);
+        }}
+        onInput={(e) => {
+          syncFades(e.currentTarget);
+          onInput?.(e);
+        }}
+        className={`arena-textarea ${className ?? ""}`}
+        {...props}
+      />
+      <div
+        aria-hidden="true"
+        className="arena-fade-top"
+        style={{ opacity: fadeTop ? 1 : 0 }}
+      />
+      <div
+        aria-hidden="true"
+        className="arena-fade-bottom"
+        style={{ opacity: fadeBottom ? 1 : 0 }}
+      />
+    </div>
+  );
+});
 
 // Renders the unified Battle Composer card matching the Coding composer reference and supporting Standard/Reasoning.
 export function ArenaComposer({
@@ -527,7 +599,8 @@ export function ArenaComposer({
                         });
                         onChangeIsBenchmark(false);
                       }}
-                      className="h-9 text-xs"
+                      placeholder="Problem title"
+                      className="arena-field h-9 text-xs focus-visible:ring-0 focus-visible:ring-offset-0"
                     />
                   </div>
                   <div>
@@ -567,7 +640,7 @@ export function ArenaComposer({
                         });
                         onChangeIsBenchmark(false);
                       }}
-                      className="h-9 font-mono text-xs"
+                      className="arena-field h-9 font-mono text-xs focus-visible:ring-0 focus-visible:ring-offset-0"
                     />
                   </div>
                 </div>
@@ -576,9 +649,10 @@ export function ArenaComposer({
                   <label className="mb-1 block text-[11px] text-muted-foreground">
                     Prompt
                   </label>
-                  <textarea
+                  <ArenaScrollTextarea
                     rows={3}
                     value={problem.prompt}
+                    placeholder="Describe the coding problem, constraints, and expected I/O..."
                     onChange={(e) => {
                       syncProblem({
                         ...problem,
@@ -588,7 +662,7 @@ export function ArenaComposer({
                       onChangePromptText(e.target.value);
                       onChangeIsBenchmark(false);
                     }}
-                    className="w-full rounded-xl border border-border bg-background p-3 text-xs text-foreground focus-visible:border-foreground/35 focus-visible:outline-none"
+                    className="min-h-[104px] max-h-[320px] p-3 text-xs leading-relaxed"
                   />
                 </div>
 
@@ -633,9 +707,8 @@ export function ArenaComposer({
                             handleUpdateCase(idx, { input: e.target.value })
                           }
                           placeholder='s = "(()"'
-                          className={`h-8 font-mono text-xs ${
-                            !tc.input.trim() ? "border-destructive" : ""
-                          }`}
+                          data-invalid={!tc.input.trim() ? "true" : undefined}
+                          className="arena-field h-8 font-mono text-xs focus-visible:ring-0 focus-visible:ring-offset-0"
                         />
                         <Input
                           value={tc.expectedOutput}
@@ -645,11 +718,10 @@ export function ArenaComposer({
                             })
                           }
                           placeholder="2"
-                          className={`h-8 font-mono text-xs ${
-                            !tc.expectedOutput.trim()
-                              ? "border-destructive"
-                              : ""
-                          }`}
+                          data-invalid={
+                            !tc.expectedOutput.trim() ? "true" : undefined
+                          }
+                          className="arena-field h-8 font-mono text-xs focus-visible:ring-0 focus-visible:ring-offset-0"
                         />
                         <div className="flex items-center gap-1">
                           <button
@@ -710,11 +782,14 @@ export function ArenaComposer({
                     {jsonErrors.join(" · ")}
                   </p>
                 )}
-                <textarea
+                <ArenaScrollTextarea
                   rows={10}
+                  wrap="off"
+                  invalid={jsonErrors.length > 0}
                   value={rawJsonDraft}
+                  placeholder='{"title": "...", "prompt": "...", "testCases": []}'
                   onChange={(e) => handleJsonEdit(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background p-3 font-mono text-xs text-foreground focus-visible:border-foreground/35 focus-visible:outline-none"
+                  className="min-h-[240px] max-h-[420px] overflow-x-auto p-3 font-mono text-xs leading-relaxed whitespace-pre"
                 />
               </div>
             )}
@@ -835,14 +910,14 @@ export function ArenaComposer({
                         onChangeIsBenchmark(false);
                       }}
                       placeholder={`Enter a ${mode} scenario title or pick a topic above...`}
-                      className="h-9 text-xs"
+                      className="arena-field h-9 text-xs focus-visible:ring-0 focus-visible:ring-offset-0"
                     />
                   </div>
                 </>
               );
             })()}
 
-            <textarea
+            <ArenaScrollTextarea
               ref={textPromptRef}
               rows={4}
               value={promptText}
@@ -862,7 +937,7 @@ export function ArenaComposer({
                 }
               }}
               placeholder={`Enter a ${mode} prompt...`}
-              className="w-full rounded-xl border border-border bg-background p-3 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/70 focus-visible:border-foreground/35 focus-visible:outline-none"
+              className="min-h-[120px] max-h-[340px] p-3 text-sm leading-relaxed"
             />
           </div>
         )}
@@ -915,7 +990,7 @@ export function ArenaComposer({
                           timeLimitMs: Number(e.target.value) || 0,
                         })
                       }
-                      className="h-8 text-xs tabular-nums"
+                      className="arena-field h-8 text-xs tabular-nums focus-visible:ring-0 focus-visible:ring-offset-0"
                     />
                   </div>
                   <div>
@@ -931,7 +1006,7 @@ export function ArenaComposer({
                           memoryLimitMb: Number(e.target.value) || 0,
                         })
                       }
-                      className="h-8 text-xs tabular-nums"
+                      className="arena-field h-8 text-xs tabular-nums focus-visible:ring-0 focus-visible:ring-offset-0"
                     />
                   </div>
                 </div>

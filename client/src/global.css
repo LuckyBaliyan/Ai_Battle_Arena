@@ -48,6 +48,10 @@
   --destructive-foreground: #ffffff;
   --sidebar-accent-foreground: #2e67ff;
   --sidebar-primary-foreground: #ffffff;
+  --field-bg: #fafafa;
+  --field-border: #e4e4e7;
+  --field-border-focus: #858585;
+  --field-placeholder: #71717a;
 }
 
 .dark {
@@ -96,6 +100,10 @@
   --destructive-foreground: #ffffff;
   --sidebar-accent-foreground: #2b65ff;
   --sidebar-primary-foreground: #ffffff;
+  --field-bg: var(--background);
+  --field-border: var(--border);
+  --field-border-focus: color-mix(in srgb, var(--foreground) 35%, transparent);
+  --field-placeholder: var(--muted-foreground);
 }
 
 @theme inline {
@@ -793,4 +801,94 @@
     animation: ui-select-out 120ms ease-out forwards;
     transform: none !important;
   }
+}
+
+/* Battle Setup Fields & Scrollable Textareas */
+.arena-field {
+  border-radius: 8px;
+  border: 1px solid var(--field-border);
+  background-color: var(--field-bg);
+  color: var(--foreground);
+  box-shadow: none;
+  transition: border-color 150ms var(--ease-out);
+}
+
+.arena-field::placeholder {
+  color: var(--field-placeholder);
+}
+
+.arena-field:focus,
+.arena-field:focus-visible {
+  border-color: var(--field-border-focus);
+  outline: none;
+  box-shadow: none;
+}
+
+.arena-field[data-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.arena-textarea-shell {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid var(--field-border);
+  background-color: var(--field-bg);
+  transition: border-color 150ms var(--ease-out);
+}
+
+.arena-textarea-shell:focus-within {
+  border-color: var(--field-border-focus);
+}
+
+.arena-textarea-shell[data-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.arena-textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  resize: vertical;
+  overflow-y: auto;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  scroll-padding-block: 20px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.arena-textarea::-webkit-scrollbar {
+  display: none;
+}
+
+.arena-textarea::placeholder {
+  color: var(--field-placeholder);
+}
+
+.arena-textarea:focus,
+.arena-textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.arena-fade-top,
+.arena-fade-bottom {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22px;
+  transition: opacity 150ms var(--ease-out);
+}
+
+.arena-fade-top {
+  top: 0;
+  background: linear-gradient(to bottom, var(--field-bg) 0%, transparent 100%);
+}
+
+.arena-fade-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, var(--field-bg) 0%, transparent 100%);
 }
