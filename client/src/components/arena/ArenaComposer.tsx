@@ -607,24 +607,28 @@ export function ArenaComposer({
                     <label className="mb-1 block text-[11px] text-muted-foreground">
                       Language
                     </label>
-                    <select
+                    <Select
+                      ariaLabel="Language"
                       value={problem.language}
-                      onChange={(e) => {
+                      onValueChange={(val) => {
                         syncProblem({
                           ...problem,
                           isBenchmark: false,
-                          language: e.target.value as ArenaLanguage,
+                          language: val as ArenaLanguage,
                         });
                         onChangeIsBenchmark(false);
                       }}
-                      className="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-xs text-foreground focus-visible:border-foreground/35 focus-visible:outline-none"
-                    >
-                      <option value="javascript">javascript</option>
-                      <option value="typescript">typescript</option>
-                      <option value="python">python</option>
-                      <option value="java">java</option>
-                      <option value="cpp">cpp</option>
-                    </select>
+                      showCheckCircle={false}
+                      className="w-full"
+                      triggerClassName="arena-field h-9 w-full rounded-[8px]"
+                      options={[
+                        { value: "javascript", label: "javascript" },
+                        { value: "typescript", label: "typescript" },
+                        { value: "python", label: "python" },
+                        { value: "java", label: "java" },
+                        { value: "cpp", label: "cpp" },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] text-muted-foreground">
@@ -687,20 +691,24 @@ export function ArenaComposer({
                         key={tc.id}
                         className="grid grid-cols-1 gap-2 sm:grid-cols-[100px_1fr_1fr_auto] sm:items-center"
                       >
-                        <select
+                        <Select
+                          ariaLabel={`Test case ${idx + 1} type`}
                           value={tc.isEdgeCase ? "edge" : "provided"}
-                          onChange={(e) => {
-                            const isEdge = e.target.value === "edge";
+                          onValueChange={(val) => {
+                            const isEdge = val === "edge";
                             handleUpdateCase(idx, {
                               isEdgeCase: isEdge,
                               source: isEdge ? "adversarial" : "provided",
                             });
                           }}
-                          className="h-8 rounded-xl border border-border bg-background px-2 text-xs text-foreground focus-visible:border-foreground/35 focus-visible:outline-none"
-                        >
-                          <option value="provided">Provided</option>
-                          <option value="edge">Edge</option>
-                        </select>
+                          showCheckCircle={false}
+                          className="w-full"
+                          triggerClassName="arena-field h-8 w-full rounded-[8px]"
+                          options={[
+                            { value: "provided", label: "Provided" },
+                            { value: "edge", label: "Edge" },
+                          ]}
+                        />
                         <Input
                           value={tc.input}
                           onChange={(e) =>
@@ -962,17 +970,18 @@ export function ArenaComposer({
                 <label className="mb-1 block text-[11px] text-muted-foreground">
                   Judge model
                 </label>
-                <select
+                <Select
+                  ariaLabel="Judge model"
                   value={judgeModel}
-                  onChange={(e) => onChangeJudgeModel(e.target.value)}
-                  className="h-8 w-full rounded-xl border border-border bg-background px-2 text-xs text-foreground focus-visible:border-foreground/35 focus-visible:outline-none"
-                >
-                  {catalog.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={onChangeJudgeModel}
+                  showCheckCircle={false}
+                  className="w-full"
+                  triggerClassName="arena-field h-8 w-full rounded-[8px]"
+                  options={catalog.map((m) => ({
+                    value: m.id,
+                    label: m.name,
+                  }))}
+                />
               </div>
 
               {mode === "coding" && (

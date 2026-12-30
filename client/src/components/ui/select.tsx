@@ -17,6 +17,7 @@ interface SelectProps {
   placeholder?: string;
   ariaLabel?: string;
   disabled?: boolean;
+  showCheckCircle?: boolean;
   className?: string;
   triggerClassName?: string;
   menuClassName?: string;
@@ -31,7 +32,10 @@ interface MenuPosition {
 }
 
 // Computes viewport-safe menu coordinates with automatic flipping above/below and horizontal clamping.
-function computeMenuPosition(triggerEl: HTMLElement): MenuPosition {
+function computeMenuPosition(
+  triggerEl: HTMLElement,
+  compact: boolean
+): MenuPosition {
   const rect = triggerEl.getBoundingClientRect();
   const gap = 6;
   const edgePad = 8;
@@ -43,7 +47,7 @@ function computeMenuPosition(triggerEl: HTMLElement): MenuPosition {
     140,
     Math.min(280, (preferTop ? spaceAbove : spaceBelow) - gap)
   );
-  const minWidth = Math.max(rect.width, 210);
+  const minWidth = Math.max(rect.width, compact ? 148 : 210);
   const maxLeft = Math.max(edgePad, window.innerWidth - minWidth - edgePad);
   const left = Math.min(Math.max(edgePad, rect.left), maxLeft);
   const top = preferTop ? rect.top - gap : rect.bottom + gap;
@@ -59,6 +63,7 @@ export function Select({
   placeholder = "Select option",
   ariaLabel,
   disabled = false,
+  showCheckCircle = true,
   className,
   triggerClassName,
   menuClassName,
@@ -91,14 +96,14 @@ export function Select({
         closeTimerRef.current = null;
       }
       if (triggerRef.current) {
-        setMenuPos(computeMenuPosition(triggerRef.current));
+        setMenuPos(computeMenuPosition(triggerRef.current, !showCheckCircle));
       }
       const fallbackIdx = selectedIndex >= 0 ? selectedIndex : 0;
       setActiveIndex(initialIdx ?? fallbackIdx);
       setClosing(false);
       setOpen(true);
     },
-    [disabled, options.length, selectedIndex]
+    [disabled, options.length, selectedIndex, showCheckCircle]
   );
 
   // Closes the menu with its exit animation and optionally restores focus to the trigger.
@@ -133,7 +138,7 @@ export function Select({
     if (!open) return;
     function syncPosition() {
       if (triggerRef.current) {
-        setMenuPos(computeMenuPosition(triggerRef.current));
+        setMenuPos(computeMenuPosition(triggerRef.current, !showCheckCircle));
       }
     }
     window.addEventListener("resize", syncPosition);
@@ -142,7 +147,7 @@ export function Select({
       window.removeEventListener("resize", syncPosition);
       window.removeEventListener("scroll", syncPosition, true);
     };
-  }, [open]);
+  }, [open, showCheckCircle]);
 
   // Closes on outside click/tap without stealing focus when clicking elsewhere.
   React.useEffect(() => {
@@ -365,23 +370,32 @@ export function Select({
                     isActive ? "bg-muted text-foreground" : "text-foreground/90"
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors",
-                      isSelected
-                        ? "border-foreground bg-foreground text-background"
-                        : "border-border bg-transparent"
-                    )}
-                  >
-                    {isSelected && <Check className="h-2.5 w-2.5 stroke-[2.75]" />}
-                  </span>
+                  {showCheckCircle && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+                        isSelected
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-border bg-transparent"
+                      )}
+                    >
+                      {isSelected && <Check className="h-2.5 w-2.5 stroke-[2.75]" />}
+                    </span>
+                  )}
 
                   {opt.icon && <span className="shrink-0">{opt.icon}</span>}
 
                   <span className="min-w-0 flex-1 truncate font-medium">
                     {opt.label}
                   </span>
+
+                  {!showCheckCircle && isSelected && (
+                    <Check
+                      className="h-3.5 w-3.5 shrink-0 text-foreground"
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
               );
             })}

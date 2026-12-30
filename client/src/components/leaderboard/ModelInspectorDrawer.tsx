@@ -158,7 +158,7 @@ export function ModelInspectorDrawer({
               </div>
 
               {/* Mode Breakdown & Latency */}
-              <div className="space-y-3 rounded-xl border border-border bg-background/60 p-4 text-xs">
+              <div className="space-y-3 rounded-[var(--radius-panel)] border border-border bg-background/60 p-4 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-foreground">
                     Mode Breakdown
@@ -168,7 +168,7 @@ export function ModelInspectorDrawer({
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 tabular-nums">
-                  <div className="rounded-lg border border-border bg-card px-2.5 py-2">
+                  <div className="rounded-[var(--radius-row)] border border-border bg-card px-2.5 py-2">
                     <span className="block text-[10px] text-muted-foreground">
                       Coding
                     </span>
@@ -176,7 +176,7 @@ export function ModelInspectorDrawer({
                       {formatNumber(row.modeBreakdown.coding)}
                     </span>
                   </div>
-                  <div className="rounded-lg border border-border bg-card px-2.5 py-2">
+                  <div className="rounded-[var(--radius-row)] border border-border bg-card px-2.5 py-2">
                     <span className="block text-[10px] text-muted-foreground">
                       Standard
                     </span>
@@ -184,7 +184,7 @@ export function ModelInspectorDrawer({
                       {formatNumber(row.modeBreakdown.standard)}
                     </span>
                   </div>
-                  <div className="rounded-lg border border-border bg-card px-2.5 py-2">
+                  <div className="rounded-[var(--radius-row)] border border-border bg-card px-2.5 py-2">
                     <span className="block text-[10px] text-muted-foreground">
                       Reasoning
                     </span>

@@ -19,6 +19,7 @@ import {
 import { DashboardHeader } from "@/components/analytics/DashboardHeader";
 import { ModelProviderBadge } from "@/components/shared/ModelProviderBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -474,61 +475,57 @@ export function BattleVaultPage() {
             </div>
 
             {/* Model Filter */}
-            <div className="relative">
-              <select
-                aria-label="Filter by model"
-                value={modelFilter}
-                onChange={(e) => {
-                  setModelFilter(e.target.value);
-                  resetVisibleLimit();
-                }}
-                className="h-8 appearance-none rounded-lg border border-border bg-card pl-3 pr-8 text-xs text-foreground outline-none focus:border-border"
-              >
-                <option value="all">All models</option>
-                {availableModels.map((modelName) => (
-                  <option key={modelName} value={modelName}>
-                    {modelName}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            </div>
+            <Select
+              ariaLabel="Filter by model"
+              value={modelFilter}
+              onValueChange={(val) => {
+                setModelFilter(val);
+                resetVisibleLimit();
+              }}
+              showCheckCircle={false}
+              triggerClassName="h-8"
+              options={[
+                { value: "all", label: "All models" },
+                ...availableModels.map((modelName) => ({
+                  value: modelName,
+                  label: modelName,
+                })),
+              ]}
+            />
 
             {/* Verdict Filter */}
-            <div className="relative">
-              <select
-                aria-label="Filter by verdict"
-                value={verdictFilter}
-                onChange={(e) => {
-                  setVerdictFilter(e.target.value as VerdictFilter);
-                  resetVisibleLimit();
-                }}
-                className="h-8 appearance-none rounded-lg border border-border bg-card pl-3 pr-8 text-xs text-foreground outline-none focus:border-border"
-              >
-                <option value="all">All verdicts</option>
-                <option value="winner">Winner</option>
-                <option value="tie">Tie</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            </div>
+            <Select
+              ariaLabel="Filter by verdict"
+              value={verdictFilter}
+              onValueChange={(val) => {
+                setVerdictFilter(val as VerdictFilter);
+                resetVisibleLimit();
+              }}
+              showCheckCircle={false}
+              triggerClassName="h-8"
+              options={[
+                { value: "all", label: "All verdicts" },
+                { value: "winner", label: "Winner" },
+                { value: "tie", label: "Tie" },
+              ]}
+            />
 
             {/* Integrity Filter */}
-            <div className="relative">
-              <select
-                aria-label="Filter by integrity"
-                value={integrityFilter}
-                onChange={(e) => {
-                  setIntegrityFilter(e.target.value as IntegrityFilter);
-                  resetVisibleLimit();
-                }}
-                className="h-8 appearance-none rounded-lg border border-border bg-card pl-3 pr-8 text-xs text-foreground outline-none focus:border-border"
-              >
-                <option value="all">All integrity</option>
-                <option value="clean">Clean</option>
-                <option value="flagged">Flagged</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            </div>
+            <Select
+              ariaLabel="Filter by integrity"
+              value={integrityFilter}
+              onValueChange={(val) => {
+                setIntegrityFilter(val as IntegrityFilter);
+                resetVisibleLimit();
+              }}
+              showCheckCircle={false}
+              triggerClassName="h-8"
+              options={[
+                { value: "all", label: "All integrity" },
+                { value: "clean", label: "Clean" },
+                { value: "flagged", label: "Flagged" },
+              ]}
+            />
 
             {/* Pinned Toggle */}
             <button

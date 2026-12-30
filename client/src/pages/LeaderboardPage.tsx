@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Skeleton, SkeletonReveal } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -197,31 +198,34 @@ export function LeaderboardPage() {
               <span>Benchmark only</span>
             </label>
 
-            <select
-              aria-label="Minimum matches"
-              value={minMatches}
-              onChange={(e) => setMinMatches(Number(e.target.value))}
-              className="h-8 cursor-pointer rounded-xl border border-border bg-background px-2.5 text-xs text-foreground transition-colors focus-visible:border-foreground/35 focus-visible:outline-none"
-            >
-              <option value={0}>Min matches: All</option>
-              <option value={3}>Min matches: 3+</option>
-              <option value={5}>Min matches: 5+</option>
-              <option value={10}>Min matches: 10+</option>
-            </select>
+            <Select
+              ariaLabel="Minimum matches"
+              value={String(minMatches)}
+              onValueChange={(val) => setMinMatches(Number(val))}
+              showCheckCircle={false}
+              triggerClassName="h-8"
+              options={[
+                { value: "0", label: "Min matches: All" },
+                { value: "3", label: "Min matches: 3+" },
+                { value: "5", label: "Min matches: 5+" },
+                { value: "10", label: "Min matches: 10+" },
+              ]}
+            />
 
-            <select
-              aria-label="Filter by provider"
+            <Select
+              ariaLabel="Filter by provider"
               value={providerFilter}
-              onChange={(e) => setProviderFilter(e.target.value)}
-              className="h-8 cursor-pointer rounded-xl border border-border bg-background px-2.5 text-xs text-foreground transition-colors focus-visible:border-foreground/35 focus-visible:outline-none"
-            >
-              <option value="all">Provider: All</option>
-              {snapshot.providers.map((prov) => (
-                <option key={prov} value={prov}>
-                  {prov}
-                </option>
-              ))}
-            </select>
+              onValueChange={setProviderFilter}
+              showCheckCircle={false}
+              triggerClassName="h-8"
+              options={[
+                { value: "all", label: "Provider: All" },
+                ...snapshot.providers.map((prov) => ({
+                  value: prov,
+                  label: prov,
+                })),
+              ]}
+            />
 
             <div className="relative w-44">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -234,16 +238,14 @@ export function LeaderboardPage() {
               />
             </div>
 
-            <Button
+            <button
               type="button"
-              variant="outline"
-              size="sm"
               onClick={handleResetFilters}
-              className="h-8 rounded-xl"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-popover px-3 text-xs font-medium text-foreground shadow-[0_1px_2px_rgb(15_23_42/0.1)] transition-[transform,background-color] duration-150 hover:bg-muted active:scale-[0.97] dark:bg-muted dark:shadow-[0_1px_2px_rgb(0_0_0/0.35)] dark:hover:bg-muted/80"
             >
-              <RotateCcw className="h-3 w-3" />
+              <RotateCcw className="h-3 w-3 shrink-0" />
               <span>Reset</span>
-            </Button>
+            </button>
 
             <div
               role="group"
