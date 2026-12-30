@@ -76,14 +76,14 @@ export function WinnerHeader({
           <div
             role="tablist"
             aria-label="Position swap leg"
-            className="inline-flex items-center rounded-xl border border-border bg-card p-1 text-xs"
+            className="inline-flex items-center rounded-[var(--radius-pill)] border border-border bg-card p-[3px] text-xs"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeLegIndex === 1}
               onClick={() => onSelectLeg(1)}
-              className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition-colors ${
+              className={`cursor-pointer rounded-[var(--radius-pill)] px-3 py-1 font-medium transition-colors ${
                 activeLegIndex === 1
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
@@ -96,7 +96,7 @@ export function WinnerHeader({
               role="tab"
               aria-selected={activeLegIndex === 2}
               onClick={() => onSelectLeg(2)}
-              className={`cursor-pointer rounded-lg px-3 py-1 font-medium transition-colors ${
+              className={`cursor-pointer rounded-[var(--radius-pill)] px-3 py-1 font-medium transition-colors ${
                 activeLegIndex === 2
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"

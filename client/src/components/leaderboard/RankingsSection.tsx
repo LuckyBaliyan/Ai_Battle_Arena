@@ -258,14 +258,14 @@ export function RankingsSection({
           <div
             role="tablist"
             aria-label="Rankings display view"
-            className="inline-flex rounded-xl border border-border bg-card p-1"
+            className="inline-flex rounded-[var(--radius-pill)] border border-border bg-card p-[3px]"
           >
             <button
               type="button"
               role="tab"
               aria-selected={view === "table"}
               onClick={() => setView("table")}
-              className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-colors ${view === "table"
+              className={`cursor-pointer rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-colors ${view === "table"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -277,7 +277,7 @@ export function RankingsSection({
               role="tab"
               aria-selected={view === "pareto"}
               onClick={() => setView("pareto")}
-              className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-colors ${view === "pareto"
+              className={`cursor-pointer rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-colors ${view === "pareto"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground"
                 }`}

@@ -10,6 +10,9 @@
   --accent: #ffffff;
   --border: #e7e4e4;
   --radius: 1.3rem;
+  --radius-panel: 12px;
+  --radius-row: 8px;
+  --radius-pill: 9999px;
   --chart-1: #2e67ff;
   --chart-2: #00cdcc;
   --chart-3: #f9ff40;

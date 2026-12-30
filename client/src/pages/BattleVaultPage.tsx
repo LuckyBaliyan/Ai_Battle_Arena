@@ -404,14 +404,14 @@ export function BattleVaultPage() {
             <div
               role="tablist"
               aria-label="Battle Vault view"
-              className="inline-flex items-center rounded-lg border border-border bg-card p-0.5"
+              className="inline-flex items-center rounded-[var(--radius-pill)] border border-border bg-card p-[3px]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={viewMode === "recent"}
                 onClick={() => setViewMode("recent")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium transition-colors ${
                   viewMode === "recent"
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -425,7 +425,7 @@ export function BattleVaultPage() {
                 role="tab"
                 aria-selected={viewMode === "all"}
                 onClick={() => setViewMode("all")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1.5 text-xs font-medium transition-colors ${
                   viewMode === "all"
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -453,7 +453,7 @@ export function BattleVaultPage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {/* Mode Pills */}
-            <div className="inline-flex items-center rounded-lg border border-border bg-card p-0.5">
+            <div className="inline-flex items-center rounded-[var(--radius-pill)] border border-border bg-card p-[3px]">
               {(["all", "coding", "standard", "reasoning"] as const).map((mode) => (
                 <button
                   key={mode}
@@ -462,7 +462,7 @@ export function BattleVaultPage() {
                     setModeFilter(mode);
                     resetVisibleLimit();
                   }}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
+                  className={`rounded-[var(--radius-pill)] px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                     modeFilter === mode
                       ? "bg-muted text-foreground"
                       : "text-muted-foreground hover:text-foreground"

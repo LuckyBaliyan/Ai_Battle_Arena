@@ -267,7 +267,7 @@ export function GlobalModeBreakdownCard({
               <div
                 role="tablist"
                 aria-label="Inspect mode"
-                className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-card p-1"
+                className="inline-flex flex-wrap items-center gap-1 rounded-[var(--radius-pill)] border border-border bg-card p-[3px]"
               >
                 {SELECTOR_TABS.map((tab) => (
                   <button
@@ -276,7 +276,7 @@ export function GlobalModeBreakdownCard({
                     role="tab"
                     aria-selected={selectedMode === tab.key}
                     onClick={() => setSelectedMode(tab.key)}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`cursor-pointer rounded-[var(--radius-pill)] px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       selectedMode === tab.key
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:text-foreground"

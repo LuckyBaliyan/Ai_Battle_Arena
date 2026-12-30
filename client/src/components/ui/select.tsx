@@ -340,7 +340,7 @@ export function Select({
                 menuPos.placement === "top" ? "bottom left" : "top left",
             }}
             className={cn(
-              "ui-select-menu z-50 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_12px_32px_-6px_rgb(15_23_42/0.14)] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden dark:shadow-[0_16px_40px_-6px_rgb(0_0_0/0.6)]",
+              "ui-select-menu z-50 overflow-y-auto rounded-[var(--radius-panel)] border border-border bg-popover p-1 text-popover-foreground shadow-[0_12px_32px_-6px_rgb(15_23_42/0.14)] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden dark:shadow-[0_16px_40px_-6px_rgb(0_0_0/0.6)]",
               menuClassName
             )}
           >
@@ -361,7 +361,7 @@ export function Select({
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => commitOption(opt)}
                   className={cn(
-                    "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs transition-colors duration-100 focus:outline-none disabled:pointer-events-none disabled:opacity-45",
+                    "flex w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-row)] px-2.5 py-2 text-left text-xs transition-colors duration-100 focus:outline-none disabled:pointer-events-none disabled:opacity-45",
                     isActive ? "bg-muted text-foreground" : "text-foreground/90"
                   )}
                 >

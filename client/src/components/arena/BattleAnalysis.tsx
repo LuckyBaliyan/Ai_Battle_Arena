@@ -271,11 +271,11 @@ export function BattleAnalysis({
           <Card className="min-w-0">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm">Performance</CardTitle>
-            <div className="inline-flex rounded-lg border border-border bg-background p-0.5 text-[11px]">
+            <div className="inline-flex rounded-[var(--radius-pill)] border border-border bg-background p-[3px] text-[11px]">
               <button
                 type="button"
                 onClick={() => setPerfTab("latency")}
-                className={`cursor-pointer rounded-md px-2.5 py-0.5 font-medium transition-colors ${
+                className={`cursor-pointer rounded-[var(--radius-pill)] px-2.5 py-0.5 font-medium transition-colors ${
                   perfTab === "latency"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -286,7 +286,7 @@ export function BattleAnalysis({
               <button
                 type="button"
                 onClick={() => setPerfTab("length")}
-                className={`cursor-pointer rounded-md px-2.5 py-0.5 font-medium transition-colors ${
+                className={`cursor-pointer rounded-[var(--radius-pill)] px-2.5 py-0.5 font-medium transition-colors ${
                   perfTab === "length"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"

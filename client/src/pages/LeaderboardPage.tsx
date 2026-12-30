@@ -248,12 +248,12 @@ export function LeaderboardPage() {
             <div
               role="group"
               aria-label="Leaderboard scope"
-              className="inline-flex rounded-xl border border-border bg-background p-0.5"
+              className="inline-flex rounded-[var(--radius-pill)] border border-border bg-background p-[3px]"
             >
               <button
                 type="button"
                 onClick={() => setScope("global")}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${scope === "global"
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-1 text-xs font-semibold transition-colors ${scope === "global"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
                   }`}
@@ -264,7 +264,7 @@ export function LeaderboardPage() {
               <button
                 type="button"
                 onClick={() => setScope("user")}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${scope === "user"
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-1 text-xs font-semibold transition-colors ${scope === "user"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
                   }`}
@@ -314,14 +314,14 @@ export function LeaderboardPage() {
             <div
               role="tablist"
               aria-label="Entity grouping"
-              className="inline-flex rounded-lg border border-border bg-background p-0.5"
+              className="inline-flex rounded-[var(--radius-pill)] border border-border bg-background p-[3px]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={entityView === "models"}
                 onClick={() => setEntityView("models")}
-                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${entityView === "models"
+                className={`cursor-pointer rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-colors ${entityView === "models"
                   ? "bg-muted text-foreground"
                   : "text-muted-foreground hover:text-foreground"
                   }`}
@@ -333,7 +333,7 @@ export function LeaderboardPage() {
                 role="tab"
                 aria-selected={entityView === "labs"}
                 onClick={() => setEntityView("labs")}
-                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${entityView === "labs"
+                className={`cursor-pointer rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-colors ${entityView === "labs"
                   ? "bg-muted text-foreground"
                   : "text-muted-foreground hover:text-foreground"
                   }`}

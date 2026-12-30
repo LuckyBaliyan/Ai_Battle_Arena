@@ -194,7 +194,7 @@ export function AuthPage() {
               <div
                 role="tablist"
                 aria-label="Authentication mode"
-                className="mb-5 grid grid-cols-2 rounded-full border border-[#e7e4e4] bg-[#ffffff] p-1"
+                className="mb-5 grid grid-cols-2 rounded-[var(--radius-pill)] border border-[#e7e4e4] bg-[#ffffff] p-[3px]"
               >
                 <button
                   type="button"

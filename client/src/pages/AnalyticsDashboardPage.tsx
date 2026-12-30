@@ -196,12 +196,12 @@ export function AnalyticsDashboardPage() {
             <div
               role="group"
               aria-label="Analytics scope"
-              className="inline-flex rounded-xl border border-border bg-card p-1"
+              className="inline-flex rounded-[var(--radius-pill)] border border-border bg-card p-[3px]"
             >
               <button
                 type="button"
                 onClick={() => handleScopeChange("user")}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
                   scope === "user"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -213,7 +213,7 @@ export function AnalyticsDashboardPage() {
               <button
                 type="button"
                 onClick={() => handleScopeChange("global")}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold transition-colors ${
                   scope === "global"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"

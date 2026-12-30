@@ -341,7 +341,7 @@ export function RecentRunsDrawer({
               <div
                 role="tablist"
                 aria-label="Filter runs by mode"
-                className="grid grid-cols-4 rounded-xl border border-border bg-background/60 p-1 text-xs"
+                className="grid grid-cols-4 rounded-[var(--radius-pill)] border border-border bg-background/60 p-[3px] text-xs"
               >
                 {MODE_TABS.map((tab) => {
                   const isActive = modeFilter === tab.key;
@@ -356,7 +356,7 @@ export function RecentRunsDrawer({
                         setFocusedIdx(-1);
                       }}
                       className={cn(
-                        "relative cursor-pointer rounded-lg py-1.5 text-center text-xs font-medium transition-colors",
+                        "relative cursor-pointer rounded-[var(--radius-pill)] py-1.5 text-center text-xs font-medium transition-colors",
                         isActive
                           ? "text-foreground"
                           : "text-muted-foreground hover:text-foreground"
@@ -371,7 +371,7 @@ export function RecentRunsDrawer({
                               ? { duration: 0 }
                               : { duration: 0.2, ease: [0.23, 1, 0.32, 1] }
                           }
-                          className="absolute inset-0 rounded-lg border border-border/80 bg-card shadow-xs"
+                          className="absolute inset-0 rounded-[var(--radius-pill)] border border-border/80 bg-card shadow-xs"
                         />
                       )}
                       <span className="relative z-10">{tab.label}</span>
