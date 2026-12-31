@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import gsap from "gsap";
 import {
   AlertCircle,
@@ -40,10 +40,13 @@ function extractApiError(err: unknown, fallback: string): string {
 // Renders the 100vh split-screen Auth Page locked to Light Mode with Sign In and Register swap.
 export function AuthPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const dispatch = useAppDispatch();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [mode, setMode] = useState<AuthMode>("signin");
+  const [mode, setMode] = useState<AuthMode>(() =>
+    searchParams.get("mode") === "register" ? "register" : "signin"
+  );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -156,7 +159,7 @@ export function AuthPage() {
 
         <div className="auth-reveal flex flex-1 flex-col items-center justify-center px-4 py-8 text-center">
           <h1 className="font-heading text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-[42px]">
-            AI BATTLE ARENA
+            REBUTTAL
           </h1>
           <p className="mt-3 max-w-md text-sm leading-relaxed text-white/90 sm:text-[15px]">
             Run head-to-head coding battles across models, verify sandbox pass

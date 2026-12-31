@@ -7,6 +7,7 @@ import { ArenaModeSelectPage } from "@/pages/ArenaModeSelectPage";
 import { ArenaPage } from "@/pages/ArenaPage";
 import { AuthPage } from "@/pages/AuthPage";
 import { BattleVaultPage } from "@/pages/BattleVaultPage";
+import { HomePage } from "@/pages/HomePage";
 import { LeaderboardPage } from "@/pages/LeaderboardPage";
 import { ButtonStatesPage } from "@/pages/states/button/ButtonStatesPage";
 import { useGetMeQuery } from "@/store/apiSlice";
@@ -48,6 +49,7 @@ export function App() {
     <TooltipProvider delayDuration={150}>
       <Routes>
         <Route path="/states/button" element={<ButtonStatesPage />} />
+        <Route path="/home" element={<HomePage />} />
         <Route
           path="/auth"
           element={
@@ -136,13 +138,13 @@ export function App() {
                 Loading session...
               </div>
             ) : (
-              <Navigate to={user ? "/analytics" : "/auth"} replace />
+              <Navigate to={user ? "/analytics" : "/home"} replace />
             )
           }
         />
         <Route
           path="*"
-          element={<Navigate to={user ? "/analytics" : "/auth"} replace />}
+          element={<Navigate to={user ? "/analytics" : "/home"} replace />}
         />
       </Routes>
     </TooltipProvider>
