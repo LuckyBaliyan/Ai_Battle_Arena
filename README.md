@@ -2,7 +2,8 @@
 
 > **A full-stack multi-model evaluation platform for running head-to-head LLM coding, reasoning, and standard battles with sandboxed verification, Elo ratings, and research analytics.**
 
-![AI Battle Arena Preview](./client/public/ss/1.png)
+![REBUTTAL](./client/public/ss/2.png)
+![LEADERBOARD RANKS](./client/public/ss/1.png)
 
 AI Battle Arena pairs an Express + LangGraph + MongoDB backend (`backend/`) with a React + TypeScript + RTK Query frontend (`client/`).
 
