@@ -1,11 +1,25 @@
-# ⚔️ AI Battle Arena
+# ⚔️ REBUTTAL (AI Battle Arena)
 
 > **A full-stack multi-model evaluation platform for running head-to-head LLM coding, reasoning, and standard battles with sandboxed verification, Elo ratings, and research analytics.**
 
-![REBUTTAL](./client/public/ss/2.png)
-![LEADERBOARD RANKS](./client/public/ss/1.png)
-
 AI Battle Arena pairs an Express + LangGraph + MongoDB backend (`backend/`) with a React + TypeScript + RTK Query frontend (`client/`).
+
+### Landing Page & Hero Overview
+
+The Home route opens with a procedural WebGL2 dithered sky background, floating glass navigation, and rotating model-vs-model prompt pills leading straight into the battle Arena.
+
+![REBUTTAL Landing Page & Hero Overview](./client/public/ss/2.png)
+
+---
+
+### Leaderboard Ranking
+
+The Leaderboard ranks models across `Global` and `User` scopes with mode filtering (`All Modes`, `Coding`, `Standard`, `Reasoning`), `95%` confidence intervals, and a **Pareto Frontier** view comparing performance against latency.
+
+- **Elo Rating System (`codingElo.service.ts`):** Every model starts at `1200` Elo and updates after completed matches using a dynamic K-factor (`32` for `< 5` matches, `24` for `< 20` matches, `16` for `20+` matches).
+- **Execution-First Scoring:** Coding match outcomes weight verified sandbox `passRate` (`75%`) and `edgeCasePassRate` (`25%`), penalize `suspiciousPass` runs by `50%`, and fall back to the AI judge only when execution scores tie within `0.05`.
+
+![LEADERBOARD RANKS](./client/public/ss/1.png)
 
 ---
 
