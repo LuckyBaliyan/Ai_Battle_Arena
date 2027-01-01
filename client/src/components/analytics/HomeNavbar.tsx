@@ -129,7 +129,7 @@ export function HomeNavbar() {
     : { duration: 0.18, ease: [0.23, 1, 0.32, 1] as const };
 
   return (
-    <header ref={mobilePanelRef} className="relative z-30 w-full bg-transparent">
+    <header ref={mobilePanelRef} className="sticky top-0 z-30 w-full bg-transparent">
       <div className="mx-auto grid h-16 w-full max-w-[1480px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:px-6 lg:px-8">
         <Link
           to="/home"

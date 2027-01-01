@@ -20,8 +20,9 @@ export function HeroPill({ itemKey, label, icon }: HeroPillProps) {
   return (
     <motion.span
       layout
+      data-hero-sync
       transition={{ layout: transition }}
-      className="inline-flex h-[1.15em] max-h-[1.15em] max-w-full shrink-0 items-center overflow-hidden rounded-full bg-white/65 px-[0.2em] align-middle leading-none text-[#0B1020] dark:bg-white/90"
+      className="inline-flex h-[1.15em] max-h-[1.15em] max-w-full shrink-0 items-center overflow-hidden rounded-full bg-[var(--hero-pill-bg)] px-[0.2em] align-middle leading-none text-[#0B1020]"
     >
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span

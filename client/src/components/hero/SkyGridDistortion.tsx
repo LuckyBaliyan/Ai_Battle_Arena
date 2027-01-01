@@ -202,7 +202,7 @@ export default function SkyGridDistortion({
         return img;
       };
 
-      const lightImg = loadSkyImage("/blue2.png", 0, lightTex, (aspect) => {
+      const lightImg = loadSkyImage("/blue2.webp", 0, lightTex, (aspect) => {
         lightAspect = aspect;
         lightReady = true;
       });

@@ -21,6 +21,7 @@ interface SelectProps {
   className?: string;
   triggerClassName?: string;
   menuClassName?: string;
+  onOpenChange?: (open: boolean) => void;
 }
 
 interface MenuPosition {
@@ -67,6 +68,7 @@ export function Select({
   className,
   triggerClassName,
   menuClassName,
+  onOpenChange,
 }: SelectProps) {
   const [open, setOpen] = React.useState(false);
   const [closing, setClosing] = React.useState(false);
@@ -132,6 +134,10 @@ export function Select({
     },
     [onValueChange, closeMenu]
   );
+
+  React.useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   // Keeps menu coordinates aligned on window resize/scroll while open.
   React.useEffect(() => {
